@@ -1,23 +1,3 @@
-/*
- * ---------------------------------------------------------------
- * Only run this if you do NOT have a chbatch table yet.
- * (If you already have one, make sure batch_id is AUTO_INCREMENT.)
- * ---------------------------------------------------------------
- *
- * CREATE TABLE IF NOT EXISTS chbatch (
- *     batch_id     INT AUTO_INCREMENT PRIMARY KEY,
- *     breed        VARCHAR(100) NOT NULL,
- *     age          INT NOT NULL,
- *     date_arrival DATE NOT NULL,
- *     `count`      INT NOT NULL,
- *     supplier     VARCHAR(100) NOT NULL,
- *     care_id      INT NOT NULL,
- *     room_id      INT NOT NULL
- * );
- *
- * If your batch_id already exists but is not auto-increment, run:
- *     ALTER TABLE chbatch MODIFY batch_id INT NOT NULL AUTO_INCREMENT;
- */
 
 using System;
 using System.Data;

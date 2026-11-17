@@ -31,6 +31,7 @@
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Main));
             this.panel1 = new ReaLTaiizor.Controls.Panel();
+            this.foreverButton2 = new ReaLTaiizor.Controls.ForeverButton();
             this.btnRooms = new ReaLTaiizor.Controls.ForeverButton();
             this.log = new ReaLTaiizor.Controls.Panel();
             this.profile = new ReaLTaiizor.Controls.LabelEdit();
@@ -51,6 +52,7 @@
             this.panel1.BackColor = System.Drawing.Color.Transparent;
             this.panel1.BackgroundImage = ((System.Drawing.Image)(resources.GetObject("panel1.BackgroundImage")));
             this.panel1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.panel1.Controls.Add(this.foreverButton2);
             this.panel1.Controls.Add(this.btnRooms);
             this.panel1.Controls.Add(this.log);
             this.panel1.Controls.Add(this.settigs);
@@ -67,6 +69,23 @@
             this.panel1.Text = "panel1";
             this.panel1.Click += new System.EventHandler(this.panel1_Click);
             // 
+            // foreverButton2
+            // 
+            this.foreverButton2.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.foreverButton2.BackColor = System.Drawing.Color.Transparent;
+            this.foreverButton2.BaseColor = System.Drawing.Color.SteelBlue;
+            this.foreverButton2.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.foreverButton2.Font = new System.Drawing.Font("Arial", 12F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Underline))), System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.foreverButton2.Location = new System.Drawing.Point(970, 31);
+            this.foreverButton2.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+            this.foreverButton2.Name = "foreverButton2";
+            this.foreverButton2.Rounded = false;
+            this.foreverButton2.Size = new System.Drawing.Size(199, 50);
+            this.foreverButton2.TabIndex = 5;
+            this.foreverButton2.Text = "Reports";
+            this.foreverButton2.TextColor = System.Drawing.Color.FromArgb(((int)(((byte)(243)))), ((int)(((byte)(243)))), ((int)(((byte)(243)))));
+            this.foreverButton2.Click += new System.EventHandler(this.foreverButton2_Click_1);
+            // 
             // btnRooms
             // 
             this.btnRooms.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -74,7 +93,7 @@
             this.btnRooms.BaseColor = System.Drawing.Color.SteelBlue;
             this.btnRooms.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnRooms.Font = new System.Drawing.Font("Arial", 12F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Underline))), System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.btnRooms.Location = new System.Drawing.Point(969, 31);
+            this.btnRooms.Location = new System.Drawing.Point(772, 31);
             this.btnRooms.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
             this.btnRooms.Name = "btnRooms";
             this.btnRooms.Rounded = false;
@@ -166,8 +185,9 @@
             this.settigs.Rounded = false;
             this.settigs.Size = new System.Drawing.Size(194, 50);
             this.settigs.TabIndex = 2;
-            this.settigs.Text = "Settings";
+            this.settigs.Text = "Setup";
             this.settigs.TextColor = System.Drawing.Color.FromArgb(((int)(((byte)(243)))), ((int)(((byte)(243)))), ((int)(((byte)(243)))));
+            this.settigs.Click += new System.EventHandler(this.settigs_Click);
             // 
             // foreverButton1
             // 
@@ -176,7 +196,7 @@
             this.foreverButton1.BaseColor = System.Drawing.Color.SteelBlue;
             this.foreverButton1.Cursor = System.Windows.Forms.Cursors.Hand;
             this.foreverButton1.Font = new System.Drawing.Font("Arial", 12F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Underline))), System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.foreverButton1.Location = new System.Drawing.Point(764, 31);
+            this.foreverButton1.Location = new System.Drawing.Point(567, 31);
             this.foreverButton1.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
             this.foreverButton1.Name = "foreverButton1";
             this.foreverButton1.Rounded = false;
@@ -185,6 +205,7 @@
             this.foreverButton1.Text = "Dashboard";
             this.foreverButton1.TextColor = System.Drawing.Color.FromArgb(((int)(((byte)(243)))), ((int)(((byte)(243)))), ((int)(((byte)(243)))));
             this.foreverButton1.Click += new System.EventHandler(this.foreverButton1_Click);
+            this.foreverButton1.MouseClick += new System.Windows.Forms.MouseEventHandler(this.foreverButton1_MouseClick);
             // 
             // mainpanel
             // 
@@ -202,7 +223,7 @@
             this.logout.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.btnLogout});
             this.logout.Name = "menu";
-            this.logout.Size = new System.Drawing.Size(245, 67);
+            this.logout.Size = new System.Drawing.Size(165, 34);
             this.logout.Opening += new System.ComponentModel.CancelEventHandler(this.logout_Opening);
             // 
             // btnLogout
@@ -210,7 +231,7 @@
             this.btnLogout.Font = new System.Drawing.Font("Arial", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnLogout.Image = ((System.Drawing.Image)(resources.GetObject("btnLogout.Image")));
             this.btnLogout.Name = "btnLogout";
-            this.btnLogout.Size = new System.Drawing.Size(244, 30);
+            this.btnLogout.Size = new System.Drawing.Size(164, 30);
             this.btnLogout.Text = "Log out";
             this.btnLogout.Click += new System.EventHandler(this.toolStripMenuItem1_Click);
             // 
@@ -249,6 +270,7 @@
         private System.Windows.Forms.ContextMenuStrip logout;
         private System.Windows.Forms.ToolStripMenuItem btnLogout;
         private ReaLTaiizor.Controls.ForeverButton btnRooms;
+        private ReaLTaiizor.Controls.ForeverButton foreverButton2;
     }
 }
 

@@ -115,30 +115,25 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="ChartCard.cs" />
-    <Compile Include="dashboard.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="dashboard.Designer.cs">
-      <DependentUpon>dashboard.cs</DependentUpon>
-    </Compile>
     <Compile Include="Database.Batches.cs" />
     <Compile Include="Database.cs" />
     <Compile Include="Database.Reset.cs" />
     <Compile Include="Database.Rooms.cs" />
-    <Compile Include="datalogs.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="datalogs.Designer.cs">
-      <DependentUpon>datalogs.cs</DependentUpon>
-    </Compile>
+    <Compile Include="Database.Users.cs" />
     <Compile Include="FormDashboard.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="FormReports.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="FormRooms.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="FormRooms.designer.cs">
       <DependentUpon>FormRooms.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormSetup.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="GridActions.cs" />
     <Compile Include="Main.cs">
@@ -149,19 +144,17 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ReportDoc.cs" />
     <Compile Include="Session.cs" />
     <Compile Include="Theme.cs" />
-    <EmbeddedResource Include="dashboard.resx">
-      <DependentUpon>dashboard.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="datalogs.resx">
-      <DependentUpon>datalogs.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="FormDashboard.resx">
       <DependentUpon>FormDashboard.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="FormRooms.resx">
       <DependentUpon>FormRooms.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormSetup.resx">
+      <DependentUpon>FormSetup.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Main.resx">
       <DependentUpon>Main.cs</DependentUpon>

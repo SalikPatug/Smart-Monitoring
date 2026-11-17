@@ -37,7 +37,6 @@ namespace Smart_Monitoring
 
         private void foreverButton2_Click(object sender, EventArgs e)
         {
-            LoadChildForm(new datalogs());
         }
 
         private void datalogs_MouseEnter(object sender, EventArgs e)
@@ -132,6 +131,21 @@ namespace Smart_Monitoring
         private void logout_Opening(object sender, CancelEventArgs e)
         {
 
+        }
+
+        private void settigs_Click(object sender, EventArgs e)
+        {
+            LoadChildForm(new FormSetup(Session.UserId));
+        }
+
+        private void foreverButton1_MouseClick(object sender, MouseEventArgs e)
+        {
+
+        }
+
+        private void foreverButton2_Click_1(object sender, EventArgs e)
+        {
+            LoadChildForm(new FormReports(Session.UserId));
         }
     }
 }

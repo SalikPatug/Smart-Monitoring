@@ -1314,6 +1314,17 @@ namespace Smart_Monitoring
         // ----- camera preview is OFF (no video packages needed). The system still monitors with sensors. -----
         private void InitCamera() { }
         private Control MakeVideo(CamTile t) { return null; }
+
+        private void pnlHeader_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
+        private void flowCams_Paint(object sender, PaintEventArgs e)
+        {
+
+        }
+
         private void StartPlayer(CamTile t) { }
         private void StopPlayer(CamTile t) { }
         private void DisposeCamera() { }
