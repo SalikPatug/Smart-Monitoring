@@ -5,7 +5,6 @@
 // rooms_setup.sql. Show it in your panel with:   LoadChildForm(new FormReports());
 
 using System;
-
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -28,7 +27,7 @@ namespace Smart_Monitoring
         private int _userId;
         private static readonly string[] ReportNames =
         {
-            "Batch summary", "Feeding records", "Daily monitoring", "Mortality", "Health and vaccines",
+            "Room summary", "Feeding records", "Daily monitoring", "Mortality", "Health and vaccines",
             "Arduino sensor readings (hourly average)"
         };
         private static readonly string[] Periods =
@@ -42,7 +41,7 @@ namespace Smart_Monitoring
         private readonly Label _title = new Label(), _sub = new Label();
         private Panel _filterCard;
         private readonly ComboBox _cboReport = new ComboBox(), _cboPeriod = new ComboBox(), _cboRoom = new ComboBox(),
-                                  _cboBatch = new ComboBox(), _cboStatus = new ComboBox(), _cboUser = new ComboBox(),
+                                  _cboStatus = new ComboBox(), _cboUser = new ComboBox(),
                                   _cboPaper = new ComboBox(), _cboOrient = new ComboBox(), _cboZoom = new ComboBox();
         private readonly DateTimePicker _dtpFrom = new DateTimePicker(), _dtpTo = new DateTimePicker();
         private readonly TextBox _txtSearch = new TextBox();
@@ -59,7 +58,7 @@ namespace Smart_Monitoring
         private class Filters
         {
             public DateTime From, To;
-            public int Room, Batch, User;
+            public int Room, User;
             public string Status = "", Search = "";
             public string Period, RoomName, BatchName, UserName;
         }
@@ -111,7 +110,7 @@ namespace Smart_Monitoring
             _cboStatus.Items.AddRange(new object[] { "All", "Active", "Closed" });
             _cboPaper.Items.AddRange(PaperNames);
             _cboOrient.Items.AddRange(new object[] { "Automatic", "Portrait", "Landscape" });
-            foreach (var cb in new[] { _cboReport, _cboPeriod, _cboRoom, _cboBatch, _cboStatus, _cboUser, _cboPaper, _cboOrient })
+            foreach (var cb in new[] { _cboReport, _cboPeriod, _cboRoom, _cboStatus, _cboUser, _cboPaper, _cboOrient })
                 cb.DropDownStyle = ComboBoxStyle.DropDownList;
             _dtpFrom.Format = _dtpTo.Format = DateTimePickerFormat.Short;
 
@@ -125,7 +124,7 @@ namespace Smart_Monitoring
             _filterCard = FilterCard(new[]
             {
                 new Item("Report", _cboReport), new Item("Period", _cboPeriod), new Item("From", _dtpFrom), new Item("To", _dtpTo),
-                new Item("Room", _cboRoom), new Item("Batch", _cboBatch), new Item("Batch status", _cboStatus), new Item("Recorded by", _cboUser),
+                new Item("Room", _cboRoom), new Item("Room status", _cboStatus), new Item("Recorded by", _cboUser),
                 new Item("Search  (remarks, names, breed, supplier...)", _txtSearch, 2), new Item("Paper", _cboPaper), new Item("Orientation", _cboOrient)
             });
 
@@ -281,7 +280,7 @@ namespace Smart_Monitoring
             Controls.Add(head);
 
             // changing a filter updates the report by itself (after a short pause)
-            foreach (var cb in new[] { _cboReport, _cboRoom, _cboBatch, _cboStatus, _cboUser, _cboPaper, _cboOrient })
+            foreach (var cb in new[] { _cboReport, _cboRoom, _cboStatus, _cboUser, _cboPaper, _cboOrient })
                 cb.SelectedIndexChanged += (s, e) => FilterChanged();
             _dtpFrom.ValueChanged += (s, e) => FilterChanged();
             _dtpTo.ValueChanged += (s, e) => FilterChanged();
@@ -421,7 +420,6 @@ namespace Smart_Monitoring
                 : Query("SELECT b.batch_id, CONCAT('#', b.batch_id, '  ', b.breed, '  -  ', IFNULL(r.room_name, '?'), '  (', b.status, ')') AS label FROM " + BT + " b LEFT JOIN rooms r ON r.room_id = b.room_id ORDER BY b.batch_id DESC");
             bool was = _loading;
             _loading = true;
-            FillCombo(_cboBatch, t, "batch_id", "label", "All batches");
             _loading = was;
         }
 
@@ -521,7 +519,6 @@ namespace Smart_Monitoring
             var w = new Where();
             if (dateCol != null) w.Add(dateCol + " BETWEEN @from AND @to", "@from", f.From, "@to", f.To);
             if (f.Room > 0) w.Add(roomCol + " = @room", "@room", f.Room);
-            if (f.Batch > 0) w.Add(batchCol + " = @batch", "@batch", f.Batch);
             if (f.Status.Length > 0) w.Add(statusCol + " = @status", "@status", f.Status);
             if (f.User > 0 && userCol != null) w.Add(userCol + " = @user", "@user", f.User);
             if (f.Search.Length > 0 && searchCols.Length > 0)
@@ -543,12 +540,11 @@ namespace Smart_Monitoring
             f.To = _dtpTo.Value.Date.AddDays(1).AddSeconds(-1);
             if (f.To < f.From) f.To = f.From.AddDays(1).AddSeconds(-1);
             f.Room = SelectedId(_cboRoom);
-            f.Batch = SelectedId(_cboBatch);
             f.User = _cboUser.Enabled ? SelectedId(_cboUser) : 0;
             f.Status = _cboStatus.SelectedIndex > 0 ? _cboStatus.Text : "";
             f.Search = _txtSearch.Enabled ? _txtSearch.Text.Trim() : "";
             f.Period = _cboPeriod.Text;
-            f.RoomName = _cboRoom.Text; f.BatchName = _cboBatch.Text; f.UserName = _cboUser.Enabled ? _cboUser.Text : "-";
+            f.RoomName = _cboRoom.Text; f.BatchName = _cboRoom.Text; f.UserName = _cboUser.Enabled ? _cboUser.Text : "-";
             return f;
         }
 
@@ -624,7 +620,6 @@ namespace Smart_Monitoring
             var w = new Where();
             w.Add("b.date_arrival <= @to AND (b.date_closed IS NULL OR b.date_closed >= @from)", "@from", f.From, "@to", f.To);
             if (f.Room > 0) w.Add("b.room_id = @room", "@room", f.Room);
-            if (f.Batch > 0) w.Add("b.batch_id = @batch", "@batch", f.Batch);
             if (f.Status.Length > 0) w.Add("b.status = @status", "@status", f.Status);
             if (f.User > 0) w.Add("b.care_id = @user", "@user", f.User);
             if (f.Search.Length > 0) w.Add("(b.breed LIKE @s OR b.supplier LIKE @s OR r.room_name LIKE @s)", "@s", "%" + f.Search + "%");
@@ -635,10 +630,10 @@ namespace Smart_Monitoring
                 " IFNULL((SELECT SUM(x.quantity_kg) FROM feeding_records x WHERE x.batch_id = b.batch_id), 0) AS feed " +
                 "FROM " + BT + " b LEFT JOIN rooms r ON r.room_id = b.room_id" + w.Sql + " ORDER BY b.batch_id", w.Params);
 
-            var d = New("Batch summary");
+            var d = New("Room summary");
             d.Columns.AddRange(new[]
             {
-                new ReportColumn("Batch", 0.6f), new ReportColumn("Room", 1.1f), new ReportColumn("Breed", 1.1f), new ReportColumn("Supplier", 1.3f),
+                new ReportColumn("Room", 1.1f), new ReportColumn("Breed", 1.1f), new ReportColumn("Supplier", 1.3f),
                 new ReportColumn("Arrived", 1f), new ReportColumn("Closed", 1f), new ReportColumn("Status", 0.8f),
                 new ReportColumn("Chicks", 0.8f, Align.Right), new ReportColumn("Dead", 0.7f, Align.Right), new ReportColumn("Alive", 0.8f, Align.Right),
                 new ReportColumn("Mortality %", 1f, Align.Right), new ReportColumn("Feed (kg)", 0.9f, Align.Right)
@@ -650,7 +645,7 @@ namespace Smart_Monitoring
                 chicks += c; dead += x; feed += kg;
                 d.Rows.Add(new[]
                 {
-                    "#" + Txt(r["batch_id"]), Txt(r["room"]), Txt(r["breed"]), Or(Txt(r["supplier"])), Date(r["date_arrival"]), Date(r["date_closed"]), Txt(r["status"]),
+                    Txt(r["room"]), Txt(r["breed"]), Or(Txt(r["supplier"])), Date(r["date_arrival"]), Date(r["date_closed"]), Txt(r["status"]),
                     N(c, "0"), N(x, "0"), N(c - x, "0"), c > 0 ? N(x / c * 100) : "-", N(kg)
                 });
             }
