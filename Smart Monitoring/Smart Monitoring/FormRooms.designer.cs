@@ -17,8 +17,12 @@ namespace Smart_Monitoring
         {
             this.pnlHeader = new System.Windows.Forms.Panel();
             this.cboRoom = new System.Windows.Forms.ComboBox();
+            this.lblStatus = new Smart_Monitoring.Badge();
+            this.btnSettings = new Smart_Monitoring.PillButton();
+            this.btnEnd = new Smart_Monitoring.PillButton();
             this.pnlSensor = new System.Windows.Forms.Panel();
             this.lblSensor = new System.Windows.Forms.Label();
+            this.btnSaveReading = new Smart_Monitoring.PillButton();
             this.lblNoCam = new System.Windows.Forms.Label();
             this.spacer1 = new System.Windows.Forms.Panel();
             this.spacer2 = new System.Windows.Forms.Panel();
@@ -37,9 +41,16 @@ namespace Smart_Monitoring
             this.nudStartAge = new System.Windows.Forms.NumericUpDown();
             this.capStart5 = new System.Windows.Forms.Label();
             this.nudStartCount = new System.Windows.Forms.NumericUpDown();
+            this.btnStart = new Smart_Monitoring.PillButton();
             this.lblStartTitle = new System.Windows.Forms.Label();
             this.tabOverview = new System.Windows.Forms.TabPage();
             this.flowCards = new System.Windows.Forms.FlowLayoutPanel();
+            this.cardAge = new Smart_Monitoring.StatCard();
+            this.cardAlive = new Smart_Monitoring.StatCard();
+            this.cardMortality = new Smart_Monitoring.StatCard();
+            this.cardFeed = new Smart_Monitoring.StatCard();
+            this.cardTemp = new Smart_Monitoring.StatCard();
+            this.cardHumidity = new Smart_Monitoring.StatCard();
             this.tabFeeding = new System.Windows.Forms.TabPage();
             this.gridFeeding = new System.Windows.Forms.DataGridView();
             this.pnlFeedInputs = new System.Windows.Forms.Panel();
@@ -53,6 +64,7 @@ namespace Smart_Monitoring
             this.cboWater = new System.Windows.Forms.ComboBox();
             this.capFeed5 = new System.Windows.Forms.Label();
             this.txtFeedRemarks = new System.Windows.Forms.TextBox();
+            this.btnSaveFeeding = new Smart_Monitoring.PillButton();
             this.tabMonitoring = new System.Windows.Forms.TabPage();
             this.gridMonitoring = new System.Windows.Forms.DataGridView();
             this.pnlMonInputs = new System.Windows.Forms.Panel();
@@ -66,6 +78,7 @@ namespace Smart_Monitoring
             this.nudWeight = new System.Windows.Forms.NumericUpDown();
             this.capMon5 = new System.Windows.Forms.Label();
             this.txtBehavior = new System.Windows.Forms.TextBox();
+            this.btnSaveMonitoring = new Smart_Monitoring.PillButton();
             this.tabMortality = new System.Windows.Forms.TabPage();
             this.gridMortality = new System.Windows.Forms.DataGridView();
             this.pnlMortInputs = new System.Windows.Forms.Panel();
@@ -77,6 +90,7 @@ namespace Smart_Monitoring
             this.cboCause = new System.Windows.Forms.ComboBox();
             this.capMort4 = new System.Windows.Forms.Label();
             this.txtMortRemarks = new System.Windows.Forms.TextBox();
+            this.btnSaveMortality = new Smart_Monitoring.PillButton();
             this.tabHealth = new System.Windows.Forms.TabPage();
             this.gridHealth = new System.Windows.Forms.DataGridView();
             this.pnlHealthInputs = new System.Windows.Forms.Panel();
@@ -90,31 +104,17 @@ namespace Smart_Monitoring
             this.txtDosage = new System.Windows.Forms.TextBox();
             this.capHealth5 = new System.Windows.Forms.Label();
             this.txtHealthRemarks = new System.Windows.Forms.TextBox();
+            this.btnSaveHealth = new Smart_Monitoring.PillButton();
             this.tabSnapshots = new System.Windows.Forms.TabPage();
             this.gridSnaps = new System.Windows.Forms.DataGridView();
             this.tabSensors = new System.Windows.Forms.TabPage();
             this.gridSensors = new System.Windows.Forms.DataGridView();
-            this.btnStart = new Smart_Monitoring.PillButton();
-            this.cardAge = new Smart_Monitoring.StatCard();
-            this.cardAlive = new Smart_Monitoring.StatCard();
-            this.cardMortality = new Smart_Monitoring.StatCard();
-            this.cardFeed = new Smart_Monitoring.StatCard();
-            this.cardTemp = new Smart_Monitoring.StatCard();
-            this.cardHumidity = new Smart_Monitoring.StatCard();
-            this.btnSaveFeeding = new Smart_Monitoring.PillButton();
-            this.btnSaveMonitoring = new Smart_Monitoring.PillButton();
-            this.btnSaveMortality = new Smart_Monitoring.PillButton();
-            this.btnSaveHealth = new Smart_Monitoring.PillButton();
             this.cardCameras = new Smart_Monitoring.RoundedPanel();
             this.flowCams = new System.Windows.Forms.FlowLayoutPanel();
             this.pnlCamHeader = new System.Windows.Forms.Panel();
             this.lblCamTitle = new System.Windows.Forms.Label();
             this.cboCols = new System.Windows.Forms.ComboBox();
             this.btnSnapAll = new Smart_Monitoring.PillButton();
-            this.btnSaveReading = new Smart_Monitoring.PillButton();
-            this.lblStatus = new Smart_Monitoring.Badge();
-            this.btnSettings = new Smart_Monitoring.PillButton();
-            this.btnEnd = new Smart_Monitoring.PillButton();
             this.pnlHeader.SuspendLayout();
             this.pnlSensor.SuspendLayout();
             this.tabs.SuspendLayout();
@@ -176,6 +176,40 @@ namespace Smart_Monitoring
             this.cboRoom.Size = new System.Drawing.Size(300, 38);
             this.cboRoom.TabIndex = 0;
             // 
+            // lblStatus
+            // 
+            this.lblStatus.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.lblStatus.Location = new System.Drawing.Point(314, 12);
+            this.lblStatus.Name = "lblStatus";
+            this.lblStatus.Size = new System.Drawing.Size(112, 30);
+            this.lblStatus.TabIndex = 1;
+            this.lblStatus.Text = "Monitoring";
+            // 
+            // btnSettings
+            // 
+            this.btnSettings.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnSettings.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSettings.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSettings.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSettings.Location = new System.Drawing.Point(960, 8);
+            this.btnSettings.Name = "btnSettings";
+            this.btnSettings.Size = new System.Drawing.Size(110, 38);
+            this.btnSettings.TabIndex = 2;
+            this.btnSettings.Text = "Settings";
+            // 
+            // btnEnd
+            // 
+            this.btnEnd.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnEnd.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnEnd.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnEnd.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnEnd.Kind = Smart_Monitoring.PillKind.Danger;
+            this.btnEnd.Location = new System.Drawing.Point(1080, 8);
+            this.btnEnd.Name = "btnEnd";
+            this.btnEnd.Size = new System.Drawing.Size(160, 38);
+            this.btnEnd.TabIndex = 3;
+            this.btnEnd.Text = "End monitoring";
+            // 
             // pnlSensor
             // 
             this.pnlSensor.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
@@ -198,6 +232,17 @@ namespace Smart_Monitoring
             this.lblSensor.Size = new System.Drawing.Size(530, 28);
             this.lblSensor.TabIndex = 0;
             this.lblSensor.Text = "Sensors: no Arduino set up for this room (see Settings)";
+            // 
+            // btnSaveReading
+            // 
+            this.btnSaveReading.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveReading.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSaveReading.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSaveReading.Location = new System.Drawing.Point(600, 3);
+            this.btnSaveReading.Name = "btnSaveReading";
+            this.btnSaveReading.Size = new System.Drawing.Size(160, 32);
+            this.btnSaveReading.TabIndex = 1;
+            this.btnSaveReading.Text = "Save reading now";
             // 
             // lblNoCam
             // 
@@ -255,7 +300,7 @@ namespace Smart_Monitoring
             this.tabs.Controls.Add(this.tabHealth);
             this.tabs.Controls.Add(this.tabSnapshots);
             this.tabs.Controls.Add(this.tabSensors);
-            this.tabs.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tabs.Dock = System.Windows.Forms.DockStyle.Top;
             this.tabs.Location = new System.Drawing.Point(16, 518);
             this.tabs.Name = "tabs";
             this.tabs.SelectedIndex = 0;
@@ -397,6 +442,18 @@ namespace Smart_Monitoring
             this.nudStartCount.Size = new System.Drawing.Size(150, 34);
             this.nudStartCount.TabIndex = 9;
             // 
+            // btnStart
+            // 
+            this.btnStart.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnStart.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnStart.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnStart.Kind = Smart_Monitoring.PillKind.Primary;
+            this.btnStart.Location = new System.Drawing.Point(920, 22);
+            this.btnStart.Name = "btnStart";
+            this.btnStart.Size = new System.Drawing.Size(180, 38);
+            this.btnStart.TabIndex = 10;
+            this.btnStart.Text = "Save";
+            // 
             // lblStartTitle
             // 
             this.lblStartTitle.Dock = System.Windows.Forms.DockStyle.Top;
@@ -413,10 +470,10 @@ namespace Smart_Monitoring
             // 
             this.tabOverview.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
             this.tabOverview.Controls.Add(this.flowCards);
-            this.tabOverview.Location = new System.Drawing.Point(4, 37);
+            this.tabOverview.Location = new System.Drawing.Point(4, 29);
             this.tabOverview.Name = "tabOverview";
             this.tabOverview.Padding = new System.Windows.Forms.Padding(0, 8, 0, 0);
-            this.tabOverview.Size = new System.Drawing.Size(1240, 225);
+            this.tabOverview.Size = new System.Drawing.Size(1240, 233);
             this.tabOverview.TabIndex = 1;
             this.tabOverview.Text = "Overview";
             // 
@@ -435,15 +492,79 @@ namespace Smart_Monitoring
             this.flowCards.Size = new System.Drawing.Size(1240, 220);
             this.flowCards.TabIndex = 0;
             // 
+            // cardAge
+            // 
+            this.cardAge.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardAge.Caption = "Current age";
+            this.cardAge.Location = new System.Drawing.Point(0, 0);
+            this.cardAge.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardAge.Name = "cardAge";
+            this.cardAge.Size = new System.Drawing.Size(190, 92);
+            this.cardAge.TabIndex = 0;
+            this.cardAge.Value = "0 d";
+            // 
+            // cardAlive
+            // 
+            this.cardAlive.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardAlive.Caption = "Chicks alive";
+            this.cardAlive.Location = new System.Drawing.Point(204, 0);
+            this.cardAlive.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardAlive.Name = "cardAlive";
+            this.cardAlive.Size = new System.Drawing.Size(190, 92);
+            this.cardAlive.TabIndex = 1;
+            this.cardAlive.Value = "0";
+            // 
+            // cardMortality
+            // 
+            this.cardMortality.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardMortality.Caption = "Total mortality";
+            this.cardMortality.Location = new System.Drawing.Point(408, 0);
+            this.cardMortality.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardMortality.Name = "cardMortality";
+            this.cardMortality.Size = new System.Drawing.Size(190, 92);
+            this.cardMortality.TabIndex = 2;
+            this.cardMortality.Value = "0";
+            // 
+            // cardFeed
+            // 
+            this.cardFeed.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardFeed.Caption = "Feed given";
+            this.cardFeed.Location = new System.Drawing.Point(612, 0);
+            this.cardFeed.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardFeed.Name = "cardFeed";
+            this.cardFeed.Size = new System.Drawing.Size(190, 92);
+            this.cardFeed.TabIndex = 3;
+            this.cardFeed.Value = "0 kg";
+            // 
+            // cardTemp
+            // 
+            this.cardTemp.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardTemp.Caption = "Temperature";
+            this.cardTemp.Location = new System.Drawing.Point(816, 0);
+            this.cardTemp.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardTemp.Name = "cardTemp";
+            this.cardTemp.Size = new System.Drawing.Size(190, 92);
+            this.cardTemp.TabIndex = 4;
+            // 
+            // cardHumidity
+            // 
+            this.cardHumidity.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
+            this.cardHumidity.Caption = "Humidity";
+            this.cardHumidity.Location = new System.Drawing.Point(1020, 0);
+            this.cardHumidity.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
+            this.cardHumidity.Name = "cardHumidity";
+            this.cardHumidity.Size = new System.Drawing.Size(190, 92);
+            this.cardHumidity.TabIndex = 5;
+            // 
             // tabFeeding
             // 
             this.tabFeeding.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
             this.tabFeeding.Controls.Add(this.gridFeeding);
             this.tabFeeding.Controls.Add(this.pnlFeedInputs);
-            this.tabFeeding.Location = new System.Drawing.Point(4, 37);
+            this.tabFeeding.Location = new System.Drawing.Point(4, 29);
             this.tabFeeding.Name = "tabFeeding";
             this.tabFeeding.Padding = new System.Windows.Forms.Padding(0, 8, 0, 0);
-            this.tabFeeding.Size = new System.Drawing.Size(1240, 225);
+            this.tabFeeding.Size = new System.Drawing.Size(1240, 233);
             this.tabFeeding.TabIndex = 2;
             this.tabFeeding.Text = "Feeding";
             // 
@@ -459,7 +580,7 @@ namespace Smart_Monitoring
             this.gridFeeding.ReadOnly = true;
             this.gridFeeding.RowHeadersVisible = false;
             this.gridFeeding.RowHeadersWidth = 62;
-            this.gridFeeding.Size = new System.Drawing.Size(1240, 143);
+            this.gridFeeding.Size = new System.Drawing.Size(1240, 151);
             this.gridFeeding.TabIndex = 0;
             // 
             // pnlFeedInputs
@@ -587,15 +708,27 @@ namespace Smart_Monitoring
             this.txtFeedRemarks.Size = new System.Drawing.Size(260, 34);
             this.txtFeedRemarks.TabIndex = 9;
             // 
+            // btnSaveFeeding
+            // 
+            this.btnSaveFeeding.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveFeeding.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSaveFeeding.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSaveFeeding.Kind = Smart_Monitoring.PillKind.Primary;
+            this.btnSaveFeeding.Location = new System.Drawing.Point(920, 22);
+            this.btnSaveFeeding.Name = "btnSaveFeeding";
+            this.btnSaveFeeding.Size = new System.Drawing.Size(110, 38);
+            this.btnSaveFeeding.TabIndex = 10;
+            this.btnSaveFeeding.Text = "Save";
+            // 
             // tabMonitoring
             // 
             this.tabMonitoring.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
             this.tabMonitoring.Controls.Add(this.gridMonitoring);
             this.tabMonitoring.Controls.Add(this.pnlMonInputs);
-            this.tabMonitoring.Location = new System.Drawing.Point(4, 37);
+            this.tabMonitoring.Location = new System.Drawing.Point(4, 29);
             this.tabMonitoring.Name = "tabMonitoring";
             this.tabMonitoring.Padding = new System.Windows.Forms.Padding(0, 8, 0, 0);
-            this.tabMonitoring.Size = new System.Drawing.Size(1240, 225);
+            this.tabMonitoring.Size = new System.Drawing.Size(1240, 233);
             this.tabMonitoring.TabIndex = 3;
             this.tabMonitoring.Text = "Daily monitoring";
             // 
@@ -611,7 +744,7 @@ namespace Smart_Monitoring
             this.gridMonitoring.ReadOnly = true;
             this.gridMonitoring.RowHeadersVisible = false;
             this.gridMonitoring.RowHeadersWidth = 62;
-            this.gridMonitoring.Size = new System.Drawing.Size(1240, 143);
+            this.gridMonitoring.Size = new System.Drawing.Size(1240, 151);
             this.gridMonitoring.TabIndex = 0;
             // 
             // pnlMonInputs
@@ -736,6 +869,18 @@ namespace Smart_Monitoring
             this.txtBehavior.Name = "txtBehavior";
             this.txtBehavior.Size = new System.Drawing.Size(300, 34);
             this.txtBehavior.TabIndex = 9;
+            // 
+            // btnSaveMonitoring
+            // 
+            this.btnSaveMonitoring.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveMonitoring.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSaveMonitoring.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSaveMonitoring.Kind = Smart_Monitoring.PillKind.Primary;
+            this.btnSaveMonitoring.Location = new System.Drawing.Point(920, 22);
+            this.btnSaveMonitoring.Name = "btnSaveMonitoring";
+            this.btnSaveMonitoring.Size = new System.Drawing.Size(110, 38);
+            this.btnSaveMonitoring.TabIndex = 10;
+            this.btnSaveMonitoring.Text = "Save";
             // 
             // tabMortality
             // 
@@ -864,6 +1009,18 @@ namespace Smart_Monitoring
             this.txtMortRemarks.Name = "txtMortRemarks";
             this.txtMortRemarks.Size = new System.Drawing.Size(300, 34);
             this.txtMortRemarks.TabIndex = 7;
+            // 
+            // btnSaveMortality
+            // 
+            this.btnSaveMortality.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveMortality.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSaveMortality.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSaveMortality.Kind = Smart_Monitoring.PillKind.Primary;
+            this.btnSaveMortality.Location = new System.Drawing.Point(802, 22);
+            this.btnSaveMortality.Name = "btnSaveMortality";
+            this.btnSaveMortality.Size = new System.Drawing.Size(110, 38);
+            this.btnSaveMortality.TabIndex = 8;
+            this.btnSaveMortality.Text = "Save";
             // 
             // tabHealth
             // 
@@ -1016,6 +1173,18 @@ namespace Smart_Monitoring
             this.txtHealthRemarks.Size = new System.Drawing.Size(260, 34);
             this.txtHealthRemarks.TabIndex = 9;
             // 
+            // btnSaveHealth
+            // 
+            this.btnSaveHealth.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSaveHealth.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSaveHealth.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnSaveHealth.Kind = Smart_Monitoring.PillKind.Primary;
+            this.btnSaveHealth.Location = new System.Drawing.Point(970, 22);
+            this.btnSaveHealth.Name = "btnSaveHealth";
+            this.btnSaveHealth.Size = new System.Drawing.Size(110, 38);
+            this.btnSaveHealth.TabIndex = 10;
+            this.btnSaveHealth.Text = "Save";
+            // 
             // tabSnapshots
             // 
             this.tabSnapshots.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
@@ -1046,10 +1215,10 @@ namespace Smart_Monitoring
             // 
             this.tabSensors.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(24)))), ((int)(((byte)(21)))));
             this.tabSensors.Controls.Add(this.gridSensors);
-            this.tabSensors.Location = new System.Drawing.Point(4, 29);
+            this.tabSensors.Location = new System.Drawing.Point(4, 37);
             this.tabSensors.Name = "tabSensors";
             this.tabSensors.Padding = new System.Windows.Forms.Padding(0, 8, 0, 0);
-            this.tabSensors.Size = new System.Drawing.Size(1240, 233);
+            this.tabSensors.Size = new System.Drawing.Size(1240, 225);
             this.tabSensors.TabIndex = 7;
             this.tabSensors.Text = "Sensor log";
             // 
@@ -1065,132 +1234,8 @@ namespace Smart_Monitoring
             this.gridSensors.ReadOnly = true;
             this.gridSensors.RowHeadersVisible = false;
             this.gridSensors.RowHeadersWidth = 62;
-            this.gridSensors.Size = new System.Drawing.Size(1240, 225);
+            this.gridSensors.Size = new System.Drawing.Size(1240, 217);
             this.gridSensors.TabIndex = 0;
-            // 
-            // btnStart
-            // 
-            this.btnStart.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnStart.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnStart.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnStart.Kind = Smart_Monitoring.PillKind.Primary;
-            this.btnStart.Location = new System.Drawing.Point(920, 22);
-            this.btnStart.Name = "btnStart";
-            this.btnStart.Size = new System.Drawing.Size(180, 38);
-            this.btnStart.TabIndex = 10;
-            this.btnStart.Text = "Save";
-            // 
-            // cardAge
-            // 
-            this.cardAge.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardAge.Caption = "Current age";
-            this.cardAge.Location = new System.Drawing.Point(0, 0);
-            this.cardAge.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardAge.Name = "cardAge";
-            this.cardAge.Size = new System.Drawing.Size(190, 92);
-            this.cardAge.TabIndex = 0;
-            this.cardAge.Value = "0 d";
-            // 
-            // cardAlive
-            // 
-            this.cardAlive.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardAlive.Caption = "Chicks alive";
-            this.cardAlive.Location = new System.Drawing.Point(204, 0);
-            this.cardAlive.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardAlive.Name = "cardAlive";
-            this.cardAlive.Size = new System.Drawing.Size(190, 92);
-            this.cardAlive.TabIndex = 1;
-            this.cardAlive.Value = "0";
-            // 
-            // cardMortality
-            // 
-            this.cardMortality.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardMortality.Caption = "Total mortality";
-            this.cardMortality.Location = new System.Drawing.Point(408, 0);
-            this.cardMortality.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardMortality.Name = "cardMortality";
-            this.cardMortality.Size = new System.Drawing.Size(190, 92);
-            this.cardMortality.TabIndex = 2;
-            this.cardMortality.Value = "0";
-            // 
-            // cardFeed
-            // 
-            this.cardFeed.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardFeed.Caption = "Feed given";
-            this.cardFeed.Location = new System.Drawing.Point(612, 0);
-            this.cardFeed.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardFeed.Name = "cardFeed";
-            this.cardFeed.Size = new System.Drawing.Size(190, 92);
-            this.cardFeed.TabIndex = 3;
-            this.cardFeed.Value = "0 kg";
-            // 
-            // cardTemp
-            // 
-            this.cardTemp.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardTemp.Caption = "Temperature";
-            this.cardTemp.Location = new System.Drawing.Point(816, 0);
-            this.cardTemp.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardTemp.Name = "cardTemp";
-            this.cardTemp.Size = new System.Drawing.Size(190, 92);
-            this.cardTemp.TabIndex = 4;
-            // 
-            // cardHumidity
-            // 
-            this.cardHumidity.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(38)))), ((int)(((byte)(35)))), ((int)(((byte)(32)))));
-            this.cardHumidity.Caption = "Humidity";
-            this.cardHumidity.Location = new System.Drawing.Point(1020, 0);
-            this.cardHumidity.Margin = new System.Windows.Forms.Padding(0, 0, 14, 14);
-            this.cardHumidity.Name = "cardHumidity";
-            this.cardHumidity.Size = new System.Drawing.Size(190, 92);
-            this.cardHumidity.TabIndex = 5;
-            // 
-            // btnSaveFeeding
-            // 
-            this.btnSaveFeeding.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSaveFeeding.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSaveFeeding.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSaveFeeding.Kind = Smart_Monitoring.PillKind.Primary;
-            this.btnSaveFeeding.Location = new System.Drawing.Point(920, 22);
-            this.btnSaveFeeding.Name = "btnSaveFeeding";
-            this.btnSaveFeeding.Size = new System.Drawing.Size(110, 38);
-            this.btnSaveFeeding.TabIndex = 10;
-            this.btnSaveFeeding.Text = "Save";
-            // 
-            // btnSaveMonitoring
-            // 
-            this.btnSaveMonitoring.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSaveMonitoring.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSaveMonitoring.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSaveMonitoring.Kind = Smart_Monitoring.PillKind.Primary;
-            this.btnSaveMonitoring.Location = new System.Drawing.Point(920, 22);
-            this.btnSaveMonitoring.Name = "btnSaveMonitoring";
-            this.btnSaveMonitoring.Size = new System.Drawing.Size(110, 38);
-            this.btnSaveMonitoring.TabIndex = 10;
-            this.btnSaveMonitoring.Text = "Save";
-            // 
-            // btnSaveMortality
-            // 
-            this.btnSaveMortality.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSaveMortality.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSaveMortality.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSaveMortality.Kind = Smart_Monitoring.PillKind.Primary;
-            this.btnSaveMortality.Location = new System.Drawing.Point(802, 22);
-            this.btnSaveMortality.Name = "btnSaveMortality";
-            this.btnSaveMortality.Size = new System.Drawing.Size(110, 38);
-            this.btnSaveMortality.TabIndex = 8;
-            this.btnSaveMortality.Text = "Save";
-            // 
-            // btnSaveHealth
-            // 
-            this.btnSaveHealth.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSaveHealth.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSaveHealth.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSaveHealth.Kind = Smart_Monitoring.PillKind.Primary;
-            this.btnSaveHealth.Location = new System.Drawing.Point(970, 22);
-            this.btnSaveHealth.Name = "btnSaveHealth";
-            this.btnSaveHealth.Size = new System.Drawing.Size(110, 38);
-            this.btnSaveHealth.TabIndex = 10;
-            this.btnSaveHealth.Text = "Save";
             // 
             // cardCameras
             // 
@@ -1235,7 +1280,7 @@ namespace Smart_Monitoring
             this.lblCamTitle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(245)))), ((int)(((byte)(241)))), ((int)(((byte)(234)))));
             this.lblCamTitle.Location = new System.Drawing.Point(0, 9);
             this.lblCamTitle.Name = "lblCamTitle";
-            this.lblCamTitle.Size = new System.Drawing.Size(275, 32);
+            this.lblCamTitle.Size = new System.Drawing.Size(274, 32);
             this.lblCamTitle.TabIndex = 0;
             this.lblCamTitle.Text = "Cameras in Room 1 (2)";
             // 
@@ -1250,6 +1295,7 @@ namespace Smart_Monitoring
             this.cboCols.Name = "cboCols";
             this.cboCols.Size = new System.Drawing.Size(140, 36);
             this.cboCols.TabIndex = 1;
+            this.cboCols.SelectedIndexChanged += new System.EventHandler(this.cboCols_SelectedIndexChanged);
             // 
             // btnSnapAll
             // 
@@ -1263,51 +1309,6 @@ namespace Smart_Monitoring
             this.btnSnapAll.Size = new System.Drawing.Size(140, 36);
             this.btnSnapAll.TabIndex = 2;
             this.btnSnapAll.Text = "Snapshot all";
-            // 
-            // btnSaveReading
-            // 
-            this.btnSaveReading.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSaveReading.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSaveReading.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSaveReading.Location = new System.Drawing.Point(600, 3);
-            this.btnSaveReading.Name = "btnSaveReading";
-            this.btnSaveReading.Size = new System.Drawing.Size(160, 32);
-            this.btnSaveReading.TabIndex = 1;
-            this.btnSaveReading.Text = "Save reading now";
-            // 
-            // lblStatus
-            // 
-            this.lblStatus.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.lblStatus.Location = new System.Drawing.Point(314, 12);
-            this.lblStatus.Name = "lblStatus";
-            this.lblStatus.Size = new System.Drawing.Size(112, 30);
-            this.lblStatus.TabIndex = 1;
-            this.lblStatus.Text = "Monitoring";
-            // 
-            // btnSettings
-            // 
-            this.btnSettings.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnSettings.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnSettings.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSettings.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnSettings.Location = new System.Drawing.Point(960, 8);
-            this.btnSettings.Name = "btnSettings";
-            this.btnSettings.Size = new System.Drawing.Size(110, 38);
-            this.btnSettings.TabIndex = 2;
-            this.btnSettings.Text = "Settings";
-            // 
-            // btnEnd
-            // 
-            this.btnEnd.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnEnd.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnEnd.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnEnd.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnEnd.Kind = Smart_Monitoring.PillKind.Danger;
-            this.btnEnd.Location = new System.Drawing.Point(1080, 8);
-            this.btnEnd.Name = "btnEnd";
-            this.btnEnd.Size = new System.Drawing.Size(160, 38);
-            this.btnEnd.TabIndex = 3;
-            this.btnEnd.Text = "End monitoring";
             // 
             // FormRooms
             // 

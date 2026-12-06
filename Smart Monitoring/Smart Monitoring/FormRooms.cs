@@ -31,10 +31,12 @@ namespace Smart_Monitoring
         // ---------- easy settings ----------
         private const int SaveEveryMinutes = 5;        // how often a sensor reading is saved automatically
         private const int OfflineAfterSeconds = 15;    // show "waiting for data" if the Arduino is silent this long
-
+        private Panel pageScroll;
         // the name of your batch table (change it here if yours is called something else)
         private const string BT = "chbatch";
+        private void pnlHeader_Paint(object sender, PaintEventArgs e) { }
 
+        private void flowCams_Paint(object sender, PaintEventArgs e) { }
 #if USE_CAMERA
         private static readonly bool CameraBuild = true;
 #else
@@ -127,11 +129,17 @@ namespace Smart_Monitoring
         public FormRooms(int userId)
         {
             InitializeComponent();          // <- the layout in FormRooms.Designer.cs
+                                            // Enable scrolling for the entire Rooms page
+            this.AutoScroll = true;
+
+            // Allow the tabs to move down with the camera panel
+            tabs.Dock = DockStyle.Top;
+            tabs.Height = 266;
             _userId = userId > 0 ? userId : Session.UserId;
 
             InitCamera();
             SetupUi();                      // connects the objects to the code
-
+            EnablePageScrolling();
             _sensorTimer.Tick += (s, e) => UpdateSensorLabel();
             _sensorTimer.Start();
             Disposed += (s, e) => { try { _sensorTimer.Stop(); } catch { } CloseArduino(); };
@@ -142,6 +150,98 @@ namespace Smart_Monitoring
                 LoadRooms(0);   // opens the FIRST room saved in the database
             };
         }
+
+        private void EnablePageScrolling()
+        {
+            pageScroll = new Panel
+            {
+                Name = "pageScroll",
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = this.BackColor
+            };
+
+            Control[] controls =
+            {
+        pnlHeader,
+        pnlSensor,
+        spacer1,
+        cardCameras,
+        spacer2,
+        flowTabs,
+        spacer3,
+        tabs
+    };
+
+            // Remove the controls from the form.
+            foreach (Control control in controls)
+                this.Controls.Remove(control);
+
+            // Add the scrolling panel to the form.
+            this.Controls.Add(pageScroll);
+            pageScroll.SendToBack();
+
+            // Put the original controls inside it.
+            foreach (Control control in controls)
+            {
+                control.Dock = DockStyle.None;
+                control.Anchor = AnchorStyles.Top |
+                                 AnchorStyles.Left |
+                                 AnchorStyles.Right;
+
+                pageScroll.Controls.Add(control);
+            }
+
+            // Recalculate positions whenever a section changes visibility.
+            foreach (Control control in controls)
+                control.VisibleChanged += (s, e) => LayoutScrollablePage();
+
+            pageScroll.Resize += (s, e) => LayoutScrollablePage();
+
+            LayoutScrollablePage();
+        }
+
+        private void LayoutScrollablePage()
+        {
+            if (pageScroll == null) return;
+
+            int y = 8;
+            int width = Math.Max(100, pageScroll.ClientSize.Width - 32);
+
+            Control[] controls =
+            {
+        pnlHeader,
+        pnlSensor,
+        spacer1,
+        cardCameras,
+        spacer2,
+        flowTabs,
+        spacer3,
+        tabs
+    };
+
+            foreach (Control control in controls)
+            {
+                if (!control.Visible)
+                    continue;
+
+                control.Left = 16;
+                control.Top = y;
+                control.Width = width;
+
+                if (control == tabs)
+                    control.Height = 266;
+
+                control.Anchor = AnchorStyles.Top |
+                                 AnchorStyles.Left |
+                                 AnchorStyles.Right;
+
+                y += control.Height;
+            }
+
+            pageScroll.AutoScrollMinSize = new Size(0, y + 20);
+        }
+
 
         // =====================================================================
         //  Connect the objects on the form
@@ -1255,6 +1355,11 @@ namespace Smart_Monitoring
             return t.View;
         }
 
+        private void cboCols_SelectedIndexChanged(object sender, EventArgs e)
+        {
+
+        }
+
         private void StartPlayer(CamTile t)
         {
             if (t.View == null || _vlc == null) return;
@@ -1315,16 +1420,7 @@ namespace Smart_Monitoring
         private void InitCamera() { }
         private Control MakeVideo(CamTile t) { return null; }
 
-        private void pnlHeader_Paint(object sender, PaintEventArgs e)
-        {
-
-        }
-
-        private void flowCams_Paint(object sender, PaintEventArgs e)
-        {
-
-        }
-
+        
         private void StartPlayer(CamTile t) { }
         private void StopPlayer(CamTile t) { }
         private void DisposeCamera() { }

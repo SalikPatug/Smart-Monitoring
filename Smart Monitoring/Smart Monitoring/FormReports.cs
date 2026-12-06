@@ -22,7 +22,6 @@ namespace Smart_Monitoring
         private Panel _sidebar;
         private Button _btnToggleFilters;
         private bool _filtersVisible = true;
-        // the name of your batch table (change it here if yours is called something else)
         private const string BT = "chbatch";
         private int _userId;
         private static readonly string[] ReportNames =
