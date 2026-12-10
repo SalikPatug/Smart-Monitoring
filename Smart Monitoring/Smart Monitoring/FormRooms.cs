@@ -1210,7 +1210,7 @@ namespace Smart_Monitoring
                                  _hum.Value.ToString("0.0") + " %   |   " + snd + "   |   " + _behavior + "   |   " +
                                  _status + (_statusWhy.Length > 0 ? " (" + _statusWhy + ")" : "") +
                                  "   (" + _lastLine.ToString("HH:mm:ss") + ")";
-                lblSensor.ForeColor = _status == "Stressful" ? Theme.Danger : Theme.Good;
+                lblSensor.ForeColor = Theme.Good;
             }
             btnSaveReading.Enabled = online && _batchId > 0;
         }
@@ -1470,6 +1470,11 @@ namespace Smart_Monitoring
 
             _tiles.Add(t);
             flowCams.Controls.Add(t.Box);
+        }
+
+        private void lblSensor_Click(object sender, EventArgs e)
+        {
+
         }
 
         private void LayoutTiles()
