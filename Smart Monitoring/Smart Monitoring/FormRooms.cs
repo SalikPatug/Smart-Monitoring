@@ -31,6 +31,20 @@ namespace Smart_Monitoring
         // ---------- easy settings ----------
         private const int SaveEveryMinutes = 5;        // how often a sensor reading is saved automatically
         private const int OfflineAfterSeconds = 15;    // show "waiting for data" if the Arduino is silent this long
+                                                       // ---------- behavior / sound / safe ranges (from the "Safe ranges" slide) ----------
+        private const decimal TempMin = 24m, TempMax = 28m;          // ideal temperature, C
+        private const decimal SoundMinDb = 40m, SoundMaxDb = 60m;    // calm chirping, dB
+        private const decimal SoundDbOffset = 20m;                   // calibration for the sound module
+        private const decimal LowActivity = 0.5m;     // camera activity (%) below this = very still
+        private const decimal HighActivity = 12m;     // above this = restless
+
+        // ---------- when the sensor log saves by itself ----------
+        private const int MinSaveGapSeconds = 10;     // never save more often than this
+        private const decimal ChangeTemp = 1m;        // save when temperature changes by this (C)
+        private const decimal ChangeHum = 3m;         // ... or humidity by this (%)
+        private const decimal ChangeDb = 5m;          // ... or sound by this (dB)
+        private const int HeartbeatMinutes = 15;      // also save every N minutes (0 = never)
+        private const string NoCamera = "No camera data";
         private Panel pageScroll;
         // the name of your batch table (change it here if yours is called something else)
         private const string BT = "chbatch";
@@ -78,12 +92,6 @@ namespace Smart_Monitoring
                 new Field("quantity_kg", "Quantity (kg)", "num"),
                 new Field("water_refilled", "Water refilled", "yesno"),
                 new Field("remarks", "Remarks", "text")),
-            new RecDef("monitoring", "Daily monitoring", "daily_monitoring", "monitor_id", "record_date",
-                new Field("record_date", "Date", "date"),
-                new Field("temperature", "Temperature (C)", "num"),
-                new Field("humidity", "Humidity (%)", "num"),
-                new Field("avg_weight_g", "Avg weight (g)", "num"),
-                new Field("behavior_notes", "Behavior notes", "text")),
             new RecDef("mortality", "Mortality", "mortality_records", "mortality_id", "record_date",
                 new Field("record_date", "Date", "date"),
                 new Field("dead_count", "Dead chicks", "int"),
@@ -122,6 +130,20 @@ namespace Smart_Monitoring
         private decimal? _temp, _hum;
         private DateTime _lastLine = DateTime.MinValue, _lastSaved = DateTime.MinValue;
         private static readonly Regex NumberRx = new Regex(@"-?\d+(\.\d+)?");
+        private static readonly Regex TRx = new Regex(@"(?<![A-Za-z])T:(-?\d+(\.\d+)?)");
+        private static readonly Regex HRx = new Regex(@"(?<![A-Za-z])H:(-?\d+(\.\d+)?)");
+        private static readonly Regex SRx = new Regex(@"(?<![A-Za-z])S:(\d+(\.\d+)?)");
+        private static readonly Regex ActRx = new Regex(@"ACT:(\d+(\.\d+)?)");
+        private static readonly Regex PlainRx = new Regex(@"^\s*-?\d+(\.\d+)?\s*[,; ]\s*-?\d+(\.\d+)?\s*$");
+
+        private decimal? _sound, _act;
+        private readonly Queue<decimal> _soundQ = new Queue<decimal>();
+        private readonly Queue<decimal> _actQ = new Queue<decimal>();
+        private DateTime _lastActLine = DateTime.MinValue;
+        private string _behavior = NoCamera, _status = "", _statusWhy = "";
+        private decimal? _savedT, _savedH, _savedS;
+        private string _savedBehavior, _savedStatus;
+        private bool _saveErrorShown;
         private readonly System.Windows.Forms.Timer _sensorTimer = new System.Windows.Forms.Timer { Interval = 2000 };
 
         public FormRooms() : this(Session.UserId) { }
@@ -201,45 +223,61 @@ namespace Smart_Monitoring
             LayoutScrollablePage();
         }
 
+        private bool _layingOut;
+
         private void LayoutScrollablePage()
         {
-            if (pageScroll == null) return;
-
-            int y = 8;
-            int width = Math.Max(100, pageScroll.ClientSize.Width - 32);
-
-            Control[] controls =
+            if (pageScroll == null || _layingOut) return;
+            _layingOut = true;
+            try
             {
-        pnlHeader,
-        pnlSensor,
-        spacer1,
-        cardCameras,
-        spacer2,
-        flowTabs,
-        spacer3,
-        tabs
-    };
+                // how far the page is scrolled down right now
+                int scrollY = -pageScroll.AutoScrollPosition.Y;
 
-            foreach (Control control in controls)
-            {
-                if (!control.Visible)
-                    continue;
+                int y = 8 - scrollY;
+                int width = Math.Max(100, pageScroll.ClientSize.Width - 32);
 
-                control.Left = 16;
-                control.Top = y;
-                control.Width = width;
+                Control[] controls =
+                {
+            pnlHeader,
+            pnlSensor,
+            spacer1,
+            cardCameras,
+            spacer2,
+            flowTabs,
+            spacer3,
+            tabs
+        };
 
-                if (control == tabs)
-                    control.Height = 266;
+                pageScroll.SuspendLayout();
 
-                control.Anchor = AnchorStyles.Top |
-                                 AnchorStyles.Left |
-                                 AnchorStyles.Right;
+                foreach (Control control in controls)
+                {
+                    if (!control.Visible)
+                        continue;
 
-                y += control.Height;
+                    control.Left = 16;
+                    control.Top = y;
+                    control.Width = width;
+
+                    if (control == tabs)
+                        control.Height = 266;
+
+                    control.Anchor = AnchorStyles.Top |
+                                     AnchorStyles.Left |
+                                     AnchorStyles.Right;
+
+                    y += control.Height;
+                }
+
+                pageScroll.AutoScrollMinSize = new Size(0, y + scrollY + 20);
+                pageScroll.AutoScrollPosition = new Point(0, scrollY);   // stay where you were
+                pageScroll.ResumeLayout();
             }
-
-            pageScroll.AutoScrollMinSize = new Size(0, y + 20);
+            finally
+            {
+                _layingOut = false;
+            }
         }
 
 
@@ -252,7 +290,6 @@ namespace Smart_Monitoring
             tabStart.Text = "Start";
             tabOverview.Text = "Overview";
             tabFeeding.Text = "Feeding";
-            tabMonitoring.Text = "Daily monitoring";
             tabMortality.Text = "Mortality";
             tabHealth.Text = "Health";
             tabSnapshots.Text = "Snapshots";
@@ -282,7 +319,7 @@ namespace Smart_Monitoring
             cboCols.DropDownStyle = ComboBoxStyle.DropDownList;
             cboCols.Items.Clear();
             cboCols.Items.AddRange(new object[] { "1 per row", "2 per row", "3 per row", "4 per row" });
-            cboCols.SelectedIndex = 1;
+            cboCols.SelectedIndex = 3;
             cboCols.SelectedIndexChanged += (s, e) => LayoutTiles();
             btnSnapAll.Click += (s, e) => SnapshotAll();
 
@@ -300,15 +337,23 @@ namespace Smart_Monitoring
 
             // record tabs (controls in the SAME ORDER as the fields of each RecDef above)
             Bind(_defs[0], gridFeeding,    btnSaveFeeding,    dtpFeedDate, cboFeedType, nudFeedKg, cboWater, txtFeedRemarks);
-            Bind(_defs[1], gridMonitoring, btnSaveMonitoring, dtpMonDate, nudTemp, nudHumidity, nudWeight, txtBehavior);
-            Bind(_defs[2], gridMortality,  btnSaveMortality,  dtpMortDate, nudDead, cboCause, txtMortRemarks);
-            Bind(_defs[3], gridHealth,     btnSaveHealth,     dtpHealthDate, cboHealthType, txtHealthName, txtDosage, txtHealthRemarks);
+            Bind(_defs[1], gridMortality,  btnSaveMortality,  dtpMortDate, nudDead, cboCause, txtMortRemarks);
+            Bind(_defs[2], gridHealth,     btnSaveHealth,     dtpHealthDate, cboHealthType, txtHealthName, txtDosage, txtHealthRemarks);
 
             // sensor log + snapshots
             StyleGrid(gridSensors);
             StyleGrid(gridSnaps);
             GridActions.Attach(gridSensors, null, row => DeleteSimple("sensor_readings", "reading_id", row, "sensor reading"));
             GridActions.Attach(gridSnaps, null, row => DeleteSimple("snapshots", "snapshot_id", row, "snapshot (the picture file stays on the disk)"));
+            // Tabs shown when a room is being monitored
+            _monPages = new[]
+            {
+    tabOverview,
+    tabFeeding,
+    tabHealth,
+    tabSnapshots,
+    tabSensors
+};
             gridSnaps.CellDoubleClick += (s, e) =>
             {
                 if (e.RowIndex < 0) return;
@@ -318,7 +363,6 @@ namespace Smart_Monitoring
 
             // tabs: an empty room shows only "tabStart"; a monitored room shows the others.
             // The tab headers themselves are hidden; the pill buttons above switch the pages.
-            _monPages = new[] { tabOverview, tabFeeding, tabMonitoring, tabMortality, tabHealth, tabSnapshots, tabSensors };
             tabs.SizeMode = TabSizeMode.Fixed;       // make the header strip as thin as possible
             tabs.ItemSize = new Size(1, 1);
             tabs.Padding = new Point(0, 0);
@@ -917,7 +961,8 @@ namespace Smart_Monitoring
         private void LoadSensorLog()
         {
             gridSensors.DataSource = Query(
-                "SELECT reading_id, recorded_at, temperature, humidity FROM sensor_readings WHERE batch_id=@b ORDER BY reading_id DESC LIMIT 500", "@b", _batchId);
+                                "SELECT reading_id, recorded_at, temperature, humidity, sound_db, activity, behavior, status FROM sensor_readings " +
+                "WHERE batch_id=@b AND temperature > 0 AND humidity > 0 ORDER BY reading_id DESC LIMIT 500", "@b", _batchId);
         }
 
         private void LoadSnapshots()
@@ -936,9 +981,9 @@ namespace Smart_Monitoring
                 " DATEDIFF(CURDATE(), b.date_arrival) + b.age AS age_days, " +
                 " IFNULL((SELECT SUM(dead_count) FROM mortality_records WHERE batch_id=b.batch_id),0) AS dead, " +
                 " IFNULL((SELECT SUM(quantity_kg) FROM feeding_records WHERE batch_id=b.batch_id),0) AS feed_kg, " +
-                " COALESCE((SELECT temperature FROM sensor_readings WHERE batch_id=b.batch_id ORDER BY reading_id DESC LIMIT 1), " +
+                " COALESCE((SELECT temperature FROM sensor_readings WHERE batch_id=b.batch_id AND temperature > 0 AND humidity > 0 ORDER BY reading_id DESC LIMIT 1), " +
                 "           (SELECT temperature FROM daily_monitoring WHERE batch_id=b.batch_id ORDER BY record_date DESC, monitor_id DESC LIMIT 1)) AS last_temp, " +
-                " COALESCE((SELECT humidity FROM sensor_readings WHERE batch_id=b.batch_id ORDER BY reading_id DESC LIMIT 1), " +
+                " COALESCE((SELECT humidity FROM sensor_readings WHERE batch_id=b.batch_id AND temperature > 0 AND humidity > 0 ORDER BY reading_id DESC LIMIT 1), " +
                 "           (SELECT humidity FROM daily_monitoring WHERE batch_id=b.batch_id ORDER BY record_date DESC, monitor_id DESC LIMIT 1)) AS last_hum " +
                 "FROM " + BT + " b WHERE b.batch_id=@b", "@b", _batchId);
             if (dt.Rows.Count == 0) return;
@@ -1015,37 +1060,131 @@ namespace Smart_Monitoring
             catch (Exception) { }
         }
 
+        private void ResetReadings()
+        {
+            _temp = null; _hum = null; _sound = null; _act = null;
+            _soundQ.Clear(); _actQ.Clear();
+            _lastActLine = DateTime.MinValue;
+            _behavior = NoCamera; _status = ""; _statusWhy = "";
+            _savedT = null; _savedH = null; _savedS = null;
+            _savedBehavior = null; _savedStatus = null;
+            _saveErrorShown = false;
+        }
+
+        private static decimal Average(Queue<decimal> q)
+        {
+            decimal sum = 0;
+            foreach (decimal v in q) sum += v;
+            return q.Count == 0 ? 0 : sum / q.Count;
+        }
+
         private void HandleLine(string line, SerialPort from)
         {
             if (from != _port) return;   // an old connection (the room was changed)
+            line = (line ?? "").Trim();
+            if (line.Length == 0) return;
 
-            var m = NumberRx.Matches(line);
-            if (m.Count < 2) return;
+            Match tm = TRx.Match(line), hm = HRx.Match(line);
+
+            // 1) camera activity line, for example  ACT:3.2
+            Match am = ActRx.Match(line);
+            if (am.Success && !tm.Success)
+            {
+                decimal a;
+                if (decimal.TryParse(am.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out a) && a >= 0 && a <= 100)
+                {
+                    _actQ.Enqueue(a);
+                    while (_actQ.Count > 10) _actQ.Dequeue();
+                    _act = Average(_actQ);
+                    _lastActLine = DateTime.Now;
+                    Evaluate();
+                    UpdateSensorLabel();
+                    AutoSaveIfChanged();
+                }
+                return;
+            }
+
+            // 2) temperature + humidity (+ sound), for example  to ESP: T:29,H:74,S:12
+            string tText = null, hText = null;
+            if (tm.Success && hm.Success) { tText = tm.Groups[1].Value; hText = hm.Groups[1].Value; }
+            else if (PlainRx.IsMatch(line))
+            {
+                var nums = Regex.Matches(line, @"-?\d+(\.\d+)?");
+                tText = nums[0].Value; hText = nums[1].Value;
+            }
+            if (tText == null) return;   // boot text, IP line, ...: ignore
+
             decimal t, h;
-            if (!decimal.TryParse(m[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out t)) return;
-            if (!decimal.TryParse(m[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out h)) return;
-            if (t < -40 || t > 80 || h < 0 || h > 100) return;   // ignore nonsense values
+            if (!decimal.TryParse(tText, NumberStyles.Float, CultureInfo.InvariantCulture, out t)) return;
+            if (!decimal.TryParse(hText, NumberStyles.Float, CultureInfo.InvariantCulture, out h)) return;
 
-            _temp = t; _hum = h; _lastLine = DateTime.Now;
+            _lastLine = DateTime.Now;
+
+            Match sm = SRx.Match(line);
+            decimal raw;
+            if (sm.Success && decimal.TryParse(sm.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out raw))
+            {
+                decimal db = SoundDbOffset + (decimal)(20.0 * Math.Log10((double)raw + 1.0));
+                _soundQ.Enqueue(db);
+                while (_soundQ.Count > 10) _soundQ.Dequeue();
+                _sound = Average(_soundQ);
+            }
+
+            // a DHT11 that cannot be read sends 0 and 0: that is "no reading", never a real value
+            bool valid = t > 0 && t <= 60 && h > 0 && h <= 100;
+            if (!valid)
+            {
+                _temp = null; _hum = null;
+                Evaluate();
+                UpdateSensorLabel();
+                return;
+            }
+
+            _temp = t; _hum = h;
+            Evaluate();
             UpdateSensorLabel();
 
             if (_batchId > 0)
             {
-                // the cards show the live reading
                 cardTemp.Value = t.ToString("0.#", CultureInfo.InvariantCulture) + "\u00B0C";
                 cardHumidity.Value = h.ToString("0.#", CultureInfo.InvariantCulture) + "%";
                 cardTemp.Caption = "Temperature (live)";
                 cardHumidity.Caption = "Humidity (live)";
-
-                if ((DateTime.Now - _lastSaved).TotalMinutes >= SaveEveryMinutes) SaveReading(false);
+                AutoSaveIfChanged();
             }
+        }
+
+        // decides the behavior text and "Normal" / "Stressful"
+        private void Evaluate()
+        {
+            bool camOn = _act.HasValue && (DateTime.Now - _lastActLine).TotalSeconds <= OfflineAfterSeconds;
+            if (!camOn) _behavior = NoCamera;
+            else if (_act.Value < LowActivity) _behavior = "Very still (possible huddling)";
+            else if (_act.Value > HighActivity) _behavior = "Restless";
+            else _behavior = "Normal activity";
+
+            if (!_temp.HasValue) { _status = ""; _statusWhy = ""; return; }
+
+            var why = new List<string>();
+            if (_temp.Value < TempMin) why.Add("too cold");
+            else if (_temp.Value > TempMax) why.Add("too hot");
+            if (_sound.HasValue)
+            {
+                if (_sound.Value < SoundMinDb) why.Add("too quiet");
+                else if (_sound.Value > SoundMaxDb) why.Add("too loud");
+            }
+            if (_behavior.StartsWith("Very still")) why.Add("huddling?");
+
+            _status = why.Count == 0 ? "Normal" : "Stressful";
+            _statusWhy = string.Join(", ", why);
         }
 
         private void UpdateSensorLabel()
         {
             if (lblSensor == null) return;
-            bool online = _port != null && _temp.HasValue && _hum.HasValue &&
-                          (DateTime.Now - _lastLine).TotalSeconds <= OfflineAfterSeconds;
+            bool fresh = _port != null && _lastLine != DateTime.MinValue &&
+                         (DateTime.Now - _lastLine).TotalSeconds <= OfflineAfterSeconds;
+            bool online = fresh && _temp.HasValue && _hum.HasValue;
 
             if (_port == null)
             {
@@ -1054,18 +1193,45 @@ namespace Smart_Monitoring
                     : "Sensors: cannot open " + _portName + " - " + _portError;
                 lblSensor.ForeColor = _portError.Length == 0 ? Theme.Muted : Theme.Danger;
             }
-            else if (!online)
+            else if (!fresh)
             {
                 lblSensor.Text = "Sensors: waiting for data from " + _portName + " ...";
                 lblSensor.ForeColor = Theme.Accent;
             }
+            else if (!online)
+            {
+                lblSensor.Text = "Sensors: Arduino connected, but the DHT11 gives no reading (check its wires). Nothing is saved.";
+                lblSensor.ForeColor = Theme.Danger;
+            }
             else
             {
-                lblSensor.Text = "Sensors:   " + _temp.Value.ToString("0.0") + " \u00B0C    |    " +
-                                 _hum.Value.ToString("0.0") + " %    (" + _lastLine.ToString("HH:mm:ss") + ")";
-                lblSensor.ForeColor = Theme.Good;
+                string snd = _sound.HasValue ? _sound.Value.ToString("0") + " dB" : "no sound data";
+                lblSensor.Text = "Sensors:   " + _temp.Value.ToString("0.0") + " \u00B0C   |   " +
+                                 _hum.Value.ToString("0.0") + " %   |   " + snd + "   |   " + _behavior + "   |   " +
+                                 _status + (_statusWhy.Length > 0 ? " (" + _statusWhy + ")" : "") +
+                                 "   (" + _lastLine.ToString("HH:mm:ss") + ")";
+                lblSensor.ForeColor = _status == "Stressful" ? Theme.Danger : Theme.Good;
             }
             btnSaveReading.Enabled = online && _batchId > 0;
+        }
+
+        // saves only when something really changed (and never a zero or an empty reading)
+        private void AutoSaveIfChanged()
+        {
+            if (_batchId == 0 || !_temp.HasValue || !_hum.HasValue) return;
+            if (_lastSaved != DateTime.MinValue && (DateTime.Now - _lastSaved).TotalSeconds < MinSaveGapSeconds) return;
+
+            bool changed = !_savedT.HasValue || !_savedH.HasValue
+                || Math.Abs(_temp.Value - _savedT.Value) >= ChangeTemp
+                || Math.Abs(_hum.Value - _savedH.Value) >= ChangeHum
+                || (_sound.HasValue && (!_savedS.HasValue || Math.Abs(_sound.Value - _savedS.Value) >= ChangeDb))
+                || _behavior != _savedBehavior
+                || _status != _savedStatus;
+
+            bool heartbeat = HeartbeatMinutes > 0 && _lastSaved != DateTime.MinValue &&
+                             (DateTime.Now - _lastSaved).TotalMinutes >= HeartbeatMinutes;
+
+            if (changed || heartbeat) SaveReading(false);
         }
 
         private void SaveReading(bool manual)
@@ -1077,15 +1243,31 @@ namespace Smart_Monitoring
             }
             try
             {
-                Exec("INSERT INTO sensor_readings (room_id, batch_id, temperature, humidity) VALUES (@r, @b, @t, @h)",
-                     "@r", _roomId, "@b", _batchId, "@t", _temp.Value, "@h", _hum.Value);
+                object soundDb = _sound.HasValue ? (object)Math.Round(_sound.Value, 1) : DBNull.Value;
+                bool camOn = _behavior != NoCamera;
+                object activity = camOn && _act.HasValue ? (object)Math.Round(_act.Value, 2) : DBNull.Value;
+                object behavior = camOn ? (object)_behavior : DBNull.Value;
+
+                Exec("INSERT INTO sensor_readings (room_id, batch_id, temperature, humidity, sound_db, activity, behavior, status) " +
+                     "VALUES (@r, @b, @t, @h, @s, @a, @bh, @st)",
+                     "@r", _roomId, "@b", _batchId, "@t", _temp.Value, "@h", _hum.Value,
+                     "@s", soundDb, "@a", activity, "@bh", behavior, "@st", _status);
+
                 _lastSaved = DateTime.Now;
+                _savedT = _temp; _savedH = _hum; _savedS = _sound;
+                _savedBehavior = _behavior; _savedStatus = _status;
                 LoadSensorLog();
                 if (manual) Info("Reading saved.");
             }
-            catch (Exception ex) { if (manual) Warn("Database error: " + ex.Message); }
+            catch (Exception ex)
+            {
+                if (manual || !_saveErrorShown)
+                {
+                    _saveErrorShown = true;
+                    Warn("Database error: " + ex.Message + "\r\n(Did you run the SQL in step 1?)");
+                }
+            }
         }
-
         // =====================================================================
         //  Settings (capacity, Arduino port, cameras) for the selected room
         // =====================================================================
@@ -1309,6 +1491,7 @@ namespace Smart_Monitoring
             int need = 68 + rows * (_tiles[0].Box.Height + 14);
             int max = Math.Max(260, (int)(ClientSize.Height * 0.55));
             cardCameras.Height = Math.Min(need, max);
+            LayoutScrollablePage();
         }
 
         private void DisposeTiles()
