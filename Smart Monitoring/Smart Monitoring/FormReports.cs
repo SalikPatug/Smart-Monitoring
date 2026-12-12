@@ -26,7 +26,7 @@ namespace Smart_Monitoring
         private int _userId;
         private static readonly string[] ReportNames =
         {
-            "Room summary", "Feeding records", "Daily monitoring", "Mortality", "Health and vaccines",
+            "Room summary", "Feeding records", "Mortality", "Health and vaccines",
             "Arduino sensor readings (hourly average)"
         };
         private static readonly string[] Periods =
@@ -921,7 +921,6 @@ namespace Smart_Monitoring
                 catch (Exception ex) { Warn("Could not save the file: " + ex.Message); }
             }
         }
-
         private static string Csv(IEnumerable<string> cells)
         {
             var parts = new List<string>();

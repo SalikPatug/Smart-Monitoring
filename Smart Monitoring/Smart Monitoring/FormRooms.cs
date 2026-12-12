@@ -358,6 +358,7 @@ namespace Smart_Monitoring
             {
                 tabOverview,
                 tabFeeding,
+                tabMortality,
                 tabHealth,
                 tabSnapshots,
                 tabSensors
