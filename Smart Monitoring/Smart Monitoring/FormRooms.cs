@@ -44,6 +44,7 @@ namespace Smart_Monitoring
         private const decimal ChangeHum = 3m;         // ... or humidity by this (%)
         private const decimal ChangeDb = 5m;          // ... or sound by this (dB)
         private const int HeartbeatMinutes = 15;      // also save every N minutes (0 = never)
+        private const int RetryAfterSeconds = 30;     // after a failed save, wait this long before trying again
         private const string NoCamera = "No camera data";
         private Panel pageScroll;
         // the name of your batch table (change it here if yours is called something else)
@@ -144,6 +145,12 @@ namespace Smart_Monitoring
         private decimal? _savedT, _savedH, _savedS;
         private string _savedBehavior, _savedStatus;
         private bool _saveErrorShown;
+        private Control _cardSound, _cardBehavior, _cardStatus;   // extra Overview cards, made in code
+        private int _overviewNeed;                                 // height the Overview tab needs for them
+        // NEW: stops the "failed save -> popup -> retry -> popup ..." freeze
+        private bool _saving;
+        private DateTime _nextRetry = DateTime.MinValue;
+        private string _saveError = "";
         private readonly System.Windows.Forms.Timer _sensorTimer = new System.Windows.Forms.Timer { Interval = 2000 };
 
         public FormRooms() : this(Session.UserId) { }
@@ -151,8 +158,8 @@ namespace Smart_Monitoring
         public FormRooms(int userId)
         {
             InitializeComponent();          // <- the layout in FormRooms.Designer.cs
-                                            // Enable scrolling for the entire Rooms page
-            this.AutoScroll = true;
+
+            // (removed "this.AutoScroll = true;" - pageScroll does the scrolling, two scrollers fight each other)
 
             // Allow the tabs to move down with the camera panel
             tabs.Dock = DockStyle.Top;
@@ -185,15 +192,15 @@ namespace Smart_Monitoring
 
             Control[] controls =
             {
-        pnlHeader,
-        pnlSensor,
-        spacer1,
-        cardCameras,
-        spacer2,
-        flowTabs,
-        spacer3,
-        tabs
-    };
+                pnlHeader,
+                pnlSensor,
+                spacer1,
+                cardCameras,
+                spacer2,
+                flowTabs,
+                spacer3,
+                tabs
+            };
 
             // Remove the controls from the form.
             foreach (Control control in controls)
@@ -235,19 +242,20 @@ namespace Smart_Monitoring
                 int scrollY = -pageScroll.AutoScrollPosition.Y;
 
                 int y = 8 - scrollY;
-                int width = Math.Max(100, pageScroll.ClientSize.Width - 32);
+                // always keep room for the vertical scrollbar, so the width never jumps back and forth
+                int width = Math.Max(100, pageScroll.ClientSize.Width - 32 - SystemInformation.VerticalScrollBarWidth);
 
                 Control[] controls =
                 {
-            pnlHeader,
-            pnlSensor,
-            spacer1,
-            cardCameras,
-            spacer2,
-            flowTabs,
-            spacer3,
-            tabs
-        };
+                    pnlHeader,
+                    pnlSensor,
+                    spacer1,
+                    cardCameras,
+                    spacer2,
+                    flowTabs,
+                    spacer3,
+                    tabs
+                };
 
                 pageScroll.SuspendLayout();
 
@@ -256,22 +264,22 @@ namespace Smart_Monitoring
                     if (!control.Visible)
                         continue;
 
-                    control.Left = 16;
-                    control.Top = y;
-                    control.Width = width;
+                    // only change what really changed (stops endless re-layout)
+                    if (control.Left != 16) control.Left = 16;
+                    if (control.Top != y) control.Top = y;
+                    if (control.Width != width) control.Width = width;
 
-                    if (control == tabs)
-                        control.Height = 266;
-
-                    control.Anchor = AnchorStyles.Top |
-                                     AnchorStyles.Left |
-                                     AnchorStyles.Right;
+                    int tabsHeight = Math.Max(266, _overviewNeed);
+                    if (control == tabs && control.Height != tabsHeight)
+                        control.Height = tabsHeight;
 
                     y += control.Height;
                 }
 
-                pageScroll.AutoScrollMinSize = new Size(0, y + scrollY + 20);
-                pageScroll.AutoScrollPosition = new Point(0, scrollY);   // stay where you were
+                int minH = y + scrollY + 20;
+                if (pageScroll.AutoScrollMinSize.Height != minH)
+                    pageScroll.AutoScrollMinSize = new Size(0, minH);
+
                 pageScroll.ResumeLayout();
             }
             finally
@@ -336,9 +344,9 @@ namespace Smart_Monitoring
             btnStart.Click += (s, e) => StartMonitoring();
 
             // record tabs (controls in the SAME ORDER as the fields of each RecDef above)
-            Bind(_defs[0], gridFeeding,    btnSaveFeeding,    dtpFeedDate, cboFeedType, nudFeedKg, cboWater, txtFeedRemarks);
-            Bind(_defs[1], gridMortality,  btnSaveMortality,  dtpMortDate, nudDead, cboCause, txtMortRemarks);
-            Bind(_defs[2], gridHealth,     btnSaveHealth,     dtpHealthDate, cboHealthType, txtHealthName, txtDosage, txtHealthRemarks);
+            Bind(_defs[0], gridFeeding, btnSaveFeeding, dtpFeedDate, cboFeedType, nudFeedKg, cboWater, txtFeedRemarks);
+            Bind(_defs[1], gridMortality, btnSaveMortality, dtpMortDate, nudDead, cboCause, txtMortRemarks);
+            Bind(_defs[2], gridHealth, btnSaveHealth, dtpHealthDate, cboHealthType, txtHealthName, txtDosage, txtHealthRemarks);
 
             // sensor log + snapshots
             StyleGrid(gridSensors);
@@ -348,12 +356,12 @@ namespace Smart_Monitoring
             // Tabs shown when a room is being monitored
             _monPages = new[]
             {
-    tabOverview,
-    tabFeeding,
-    tabHealth,
-    tabSnapshots,
-    tabSensors
-};
+                tabOverview,
+                tabFeeding,
+                tabHealth,
+                tabSnapshots,
+                tabSensors
+            };
             gridSnaps.CellDoubleClick += (s, e) =>
             {
                 if (e.RowIndex < 0) return;
@@ -370,7 +378,7 @@ namespace Smart_Monitoring
             tabs.SelectedIndexChanged += (s, e) => UpdatePills();
             tabs.Visible = false;
             flowTabs.Visible = false;
-
+            BuildSensorCards();
             Theme.Apply(this);
         }
 
@@ -799,8 +807,13 @@ namespace Smart_Monitoring
 
             using (var f = new Form
             {
-                Text = "Update " + d.Title.ToLower(), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
-                MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, Font = Font
+                Text = "Update " + d.Title.ToLower(),
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                ShowInTaskbar = false,
+                Font = Font
             })
             {
                 var ctrls = new Dictionary<string, Control>();
@@ -974,6 +987,7 @@ namespace Smart_Monitoring
         }
 
         // the cards on the Overview tab
+        // the cards on the Overview tab
         private void RefreshStats()
         {
             var dt = Query(
@@ -1001,6 +1015,11 @@ namespace Smart_Monitoring
             cardHumidity.Value = r["last_hum"] == DBNull.Value ? "-" : Convert.ToDecimal(r["last_hum"]).ToString("0.#", CultureInfo.InvariantCulture) + "%";
             cardTemp.Caption = "Temperature";
             cardHumidity.Caption = "Humidity";
+
+            // the newest saved sensor row (the same data as the Sensor log tab)
+            var last = Query("SELECT sound_db, behavior, status FROM sensor_readings " +
+                             "WHERE batch_id=@b AND temperature > 0 AND humidity > 0 ORDER BY reading_id DESC LIMIT 1", "@b", _batchId);
+            ShowSavedSensorCards(last.Rows.Count > 0 ? last.Rows[0] : null);
         }
 
         // =====================================================================
@@ -1012,6 +1031,8 @@ namespace Smart_Monitoring
             _temp = null; _hum = null;
             _lastLine = DateTime.MinValue;
             _lastSaved = DateTime.MinValue;   // so the first reading is saved right away
+            _nextRetry = DateTime.MinValue;
+            _saveError = "";
             _portName = portName ?? "";
             _portError = "";
 
@@ -1060,6 +1081,100 @@ namespace Smart_Monitoring
             catch (Exception) { }
         }
 
+        // ---------- extra Overview cards: Sound, Behavior, Status ----------
+        private static void SetProp(object o, string name, object value)
+        {
+            var p = o.GetType().GetProperty(name);
+            if (p != null && p.CanWrite) p.SetValue(o, value, null);
+        }
+
+        private static void SetCard(Control card, string caption, string value, Color color)
+        {
+            if (card == null) return;
+            SetProp(card, "Caption", caption);
+            SetProp(card, "Value", value);
+            SetProp(card, "ValueColor", color);
+        }
+
+        private static Color StatusColor(string s)
+        {
+            return s == "Stressful" ? Theme.Danger : (s == "Normal" ? Theme.Good : Theme.Text);
+        }
+
+        private static Control MakeCard(Control model, string caption)
+        {
+            var c = (Control)Activator.CreateInstance(model.GetType());
+            c.Size = model.Size;
+            c.Margin = model.Margin;
+            c.Dock = model.Dock;
+            if (model.Dock == DockStyle.None) c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            SetProp(c, "Caption", caption);
+            SetProp(c, "Value", "-");
+            return c;
+        }
+
+        private void BuildSensorCards()
+        {
+            try
+            {
+                Control host = cardTemp.Parent;
+                if (host == null) return;
+
+                _cardSound = MakeCard(cardTemp, "Sound level");
+                _cardBehavior = MakeCard(cardTemp, "Behavior");
+                _cardStatus = MakeCard(cardTemp, "Status");
+                Control[] fresh = { _cardSound, _cardBehavior, _cardStatus };
+
+                if (host is FlowLayoutPanel || host is TableLayoutPanel)
+                {
+                    foreach (Control c in fresh) host.Controls.Add(c);
+                    return;
+                }
+
+                Control[] old = { cardAge, cardAlive, cardMortality, cardFeed, cardTemp, cardHumidity };
+                int bottom = 0, left = int.MaxValue;
+                foreach (Control c in old)
+                {
+                    bottom = Math.Max(bottom, c.Bottom);
+                    left = Math.Min(left, c.Left);
+                }
+                int gap = Math.Max(8, cardAlive.Left - cardAge.Right);
+                int x = left, y = bottom + gap;
+                foreach (Control c in fresh)
+                {
+                    c.Left = x;
+                    c.Top = y;
+                    host.Controls.Add(c);
+                    x += c.Width + gap;
+                }
+                _overviewNeed = y + fresh[0].Height + 16;
+            }
+            catch (Exception ex) { Warn("Could not add the sensor cards: " + ex.Message); }
+        }
+
+        private void ShowSavedSensorCards(DataRow r)
+        {
+            if (_cardSound == null) return;
+            string snd = "-", beh = "-", st = "-";
+            if (r != null)
+            {
+                if (r["sound_db"] != DBNull.Value) snd = Convert.ToDecimal(r["sound_db"]).ToString("0") + " dB";
+                if (r["behavior"] != DBNull.Value) beh = Convert.ToString(r["behavior"]);
+                if (r["status"] != DBNull.Value) st = Convert.ToString(r["status"]);
+            }
+            SetCard(_cardSound, "Sound level", snd, Theme.Text);
+            SetCard(_cardBehavior, "Behavior", beh, Theme.Text);
+            SetCard(_cardStatus, "Status", st, StatusColor(st));
+        }
+
+        private void ShowLiveSensorCards()
+        {
+            if (_cardSound == null || _batchId == 0 || !_temp.HasValue) return;
+            if ((DateTime.Now - _lastLine).TotalSeconds > OfflineAfterSeconds) return;
+            SetCard(_cardSound, "Sound level (live)", _sound.HasValue ? _sound.Value.ToString("0") + " dB" : "-", Theme.Text);
+            SetCard(_cardBehavior, "Behavior (live)", _behavior == NoCamera ? "-" : _behavior, Theme.Text);
+            SetCard(_cardStatus, "Status (live)", _status.Length == 0 ? "-" : _status, StatusColor(_status));
+        }
         private void ResetReadings()
         {
             _temp = null; _hum = null; _sound = null; _act = null;
@@ -1069,6 +1184,7 @@ namespace Smart_Monitoring
             _savedT = null; _savedH = null; _savedS = null;
             _savedBehavior = null; _savedStatus = null;
             _saveErrorShown = false;
+            _saveError = ""; _nextRetry = DateTime.MinValue;
         }
 
         private static decimal Average(Queue<decimal> q)
@@ -1212,12 +1328,22 @@ namespace Smart_Monitoring
                                  "   (" + _lastLine.ToString("HH:mm:ss") + ")";
                 lblSensor.ForeColor = Theme.Good;
             }
+
+            // NEW: show the real database error here instead of a popup
+            if (_saveError.Length > 0)
+            {
+                lblSensor.Text += "   [save failed: " + _saveError + "]";
+                lblSensor.ForeColor = Theme.Danger;
+            }
+
             btnSaveReading.Enabled = online && _batchId > 0;
+            ShowLiveSensorCards();
         }
 
         // saves only when something really changed (and never a zero or an empty reading)
         private void AutoSaveIfChanged()
         {
+            if (_saving || DateTime.Now < _nextRetry) return;   // NEW: no retry storm after a failed save
             if (_batchId == 0 || !_temp.HasValue || !_hum.HasValue) return;
             if (_lastSaved != DateTime.MinValue && (DateTime.Now - _lastSaved).TotalSeconds < MinSaveGapSeconds) return;
 
@@ -1236,11 +1362,15 @@ namespace Smart_Monitoring
 
         private void SaveReading(bool manual)
         {
+            if (_saving) return;
             if (_batchId == 0 || !_temp.HasValue || !_hum.HasValue)
             {
                 if (manual) Warn("There is no sensor reading to save yet.");
                 return;
             }
+
+            _saving = true;
+            string error = null;
             try
             {
                 object soundDb = _sound.HasValue ? (object)Math.Round(_sound.Value, 1) : DBNull.Value;
@@ -1256,16 +1386,26 @@ namespace Smart_Monitoring
                 _lastSaved = DateTime.Now;
                 _savedT = _temp; _savedH = _hum; _savedS = _sound;
                 _savedBehavior = _behavior; _savedStatus = _status;
-                LoadSensorLog();
-                if (manual) Info("Reading saved.");
+                _saveError = "";
+                _nextRetry = DateTime.MinValue;
             }
             catch (Exception ex)
             {
-                if (manual || !_saveErrorShown)
-                {
-                    _saveErrorShown = true;
-                    Warn("Database error: " + ex.Message + "\r\n(Did you run the SQL in step 1?)");
-                }
+                error = ex.Message;
+                _saveError = ex.Message;
+                _nextRetry = DateTime.Now.AddSeconds(RetryAfterSeconds);   // do not hammer the database
+            }
+            finally { _saving = false; }
+
+            if (error == null)
+            {
+                LoadSensorLog();
+                if (manual) Info("Reading saved.");
+            }
+            else if (manual)
+            {
+                // automatic saves never open a popup; the error is shown in the sensor strip
+                Warn("Database error: " + error + "\r\n(Did the sensor_readings table get the new columns?)");
             }
         }
         // =====================================================================
@@ -1305,7 +1445,11 @@ namespace Smart_Monitoring
                 gbRoom.Controls.Add(new Label
                 {
                     Text = "Plug in the Arduino and choose its COM port (see Device Manager > Ports).\r\nLeave the port empty if this room has no Arduino.",
-                    Left = 12, Top = 100, Width = 500, Height = 40, ForeColor = Theme.Muted
+                    Left = 12,
+                    Top = 100,
+                    Width = 500,
+                    Height = 40,
+                    ForeColor = Theme.Muted
                 });
                 f.Controls.Add(gbRoom);
 
@@ -1328,7 +1472,12 @@ namespace Smart_Monitoring
                     Text = CameraBuild
                         ? "Example: http://192.168.1.50:81/stream   or   rtsp://user:pass@192.168.1.60:554/stream"
                         : "Camera preview is switched off in this build. Addresses are saved for later.",
-                    Left = 12, Top = 306, Width = 504, AutoSize = false, Height = 20, ForeColor = Theme.Muted
+                    Left = 12,
+                    Top = 306,
+                    Width = 504,
+                    AutoSize = false,
+                    Height = 20,
+                    ForeColor = Theme.Muted
                 });
                 gbCam.Controls.AddRange(new Control[] { lst, btnRemove, txtName, cboAngle, txtUrl, btnAdd });
                 f.Controls.Add(gbCam);
@@ -1436,7 +1585,10 @@ namespace Smart_Monitoring
                 video.Controls.Add(new Label
                 {
                     Text = !t.Active ? "Camera off" : (CameraBuild ? "No signal" : "Preview not enabled"),
-                    ForeColor = Theme.Muted, BackColor = Theme.VideoBack, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter
+                    ForeColor = Theme.Muted,
+                    BackColor = Theme.VideoBack,
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleCenter
                 });
 
             // caption strip:  "o LIVE"  ......  "Cam 1A . North wall"
@@ -1445,14 +1597,23 @@ namespace Smart_Monitoring
             cap.Controls.Add(new Label
             {
                 Text = "\u25CF " + (!t.Active ? "OFF" : (CameraBuild ? "LIVE" : "NO PREVIEW")),
-                ForeColor = live2 ? Theme.Danger : Theme.Muted, BackColor = Theme.Card,
+                ForeColor = live2 ? Theme.Danger : Theme.Muted,
+                BackColor = Theme.Card,
                 Font = new Font("Consolas", 9f, FontStyle.Bold),
-                Dock = DockStyle.Left, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 5, 0, 0)
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(2, 5, 0, 0)
             });
             cap.Controls.Add(new Label
             {
-                Text = t.Name + " \u00B7 " + t.Angle, ForeColor = Theme.Muted, BackColor = Theme.Card,
-                Dock = DockStyle.Right, AutoSize = true, TextAlign = ContentAlignment.MiddleRight, Padding = new Padding(0, 5, 2, 0)
+                Text = t.Name + " \u00B7 " + t.Angle,
+                ForeColor = Theme.Muted,
+                BackColor = Theme.Card,
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleRight,
+                Padding = new Padding(0, 5, 2, 0)
             });
 
             // buttons under the picture
@@ -1477,13 +1638,24 @@ namespace Smart_Monitoring
 
         }
 
+        // (moved out of the #if so the designer can always find it)
+        private void cboCols_SelectedIndexChanged(object sender, EventArgs e)
+        {
+
+        }
+
         private void LayoutTiles()
         {
             if (cboCols == null || flowCams == null || cboCols.SelectedIndex < 0) return;
             int cols = cboCols.SelectedIndex + 1;
             int w = (flowCams.ClientSize.Width - SystemInformation.VerticalScrollBarWidth) / cols - 14;
             if (w < 200) w = 200;
-            foreach (var t in _tiles) { t.Box.Width = w; t.Box.Height = w * 9 / 16 + 28 + 42; }
+            int h = w * 9 / 16 + 28 + 42;
+            foreach (var t in _tiles)
+            {
+                if (t.Box.Width != w) t.Box.Width = w;
+                if (t.Box.Height != h) t.Box.Height = h;
+            }
             UpdateCamHeight();
         }
 
@@ -1495,7 +1667,8 @@ namespace Smart_Monitoring
             int rows = (_tiles.Count + cols - 1) / cols;
             int need = 68 + rows * (_tiles[0].Box.Height + 14);
             int max = Math.Max(260, (int)(ClientSize.Height * 0.55));
-            cardCameras.Height = Math.Min(need, max);
+            int newH = Math.Min(need, max);
+            if (cardCameras.Height != newH) cardCameras.Height = newH;   // only when it really changed
             LayoutScrollablePage();
         }
 
@@ -1543,11 +1716,6 @@ namespace Smart_Monitoring
             return t.View;
         }
 
-        private void cboCols_SelectedIndexChanged(object sender, EventArgs e)
-        {
-
-        }
-
         private void StartPlayer(CamTile t)
         {
             if (t.View == null || _vlc == null) return;
@@ -1567,16 +1735,39 @@ namespace Smart_Monitoring
 
         private void ShowLarge(CamTile t)
         {
-            var f = new Form { Text = t.Name + " - " + t.Angle, Size = new Size(960, 580), StartPosition = FormStartPosition.CenterParent, BackColor = Theme.Page };
-            var v = new VideoView { Dock = DockStyle.Fill, BackColor = Color.Black };
-            f.Controls.Add(v);
-            MediaPlayer p = null;
-            f.Shown += (s, e) =>
+            if (t.View == null || t.Player == null || t.View.IsDisposed)
             {
-                if (_vlc == null || !t.Active) return;
-                try { p = new MediaPlayer(_vlc); v.MediaPlayer = p; p.Play(new Media(_vlc, new Uri(t.Url), ":network-caching=300")); } catch { }
+                Info(t.Name + " has no live video to enlarge.");
+                return;
+            }
+
+            Control home = t.View.Parent;   // where the video sits in the small tile
+            var f = new Form
+            {
+                Text = t.Name + " - " + t.Angle,
+                Size = new Size(960, 580),
+                StartPosition = FormStartPosition.CenterParent,
+                BackColor = Theme.Page
             };
-            f.FormClosing += (s, e) => { try { if (p != null) { p.Stop(); p.Dispose(); } } catch { } };
+
+            // move the SAME playing video window into the big form (no second connection to the camera)
+            t.View.Parent = f;
+            t.View.Dock = DockStyle.Fill;
+
+            // when the big window closes, put the video back into the small tile
+            f.FormClosing += (s, e) =>
+            {
+                try
+                {
+                    if (t.View != null && !t.View.IsDisposed && home != null && !home.IsDisposed)
+                    {
+                        t.View.Parent = home;
+                        t.View.Dock = DockStyle.Fill;
+                    }
+                }
+                catch { }
+            };
+
             f.Show(this);
         }
 
@@ -1608,7 +1799,7 @@ namespace Smart_Monitoring
         private void InitCamera() { }
         private Control MakeVideo(CamTile t) { return null; }
 
-        
+
         private void StartPlayer(CamTile t) { }
         private void StopPlayer(CamTile t) { }
         private void DisposeCamera() { }
