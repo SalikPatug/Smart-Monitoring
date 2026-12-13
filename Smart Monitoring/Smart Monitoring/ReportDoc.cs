@@ -22,7 +22,7 @@ namespace Smart_Monitoring
     public class ReportDoc
     {
         // ---------- content ----------
-        public string Org = "Smart Chick Monitoring and Environmental Control System";
+        public string Org = "Smart Poultry Monitoring and Environmental Control System";
         public string Title = "Report";
         public List<string> FilterLines = new List<string>();      // "Period: ...", "Room: ..." shown under the title
         public string PreparedBy = "";
@@ -328,7 +328,6 @@ namespace Smart_Monitoring
             }
             return (float)_zoom * Px;
         }
-
         private void Recalc()
         {
             if (_inRecalc) return;

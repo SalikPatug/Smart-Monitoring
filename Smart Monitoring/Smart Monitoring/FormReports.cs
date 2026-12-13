@@ -454,7 +454,7 @@ namespace Smart_Monitoring
         // some reports do not use every filter
         private void UpdateEnabled()
         {
-            bool sensor = _cboReport.SelectedIndex == 5;
+            bool sensor = _cboReport.SelectedIndex == 4;
             _cboUser.Enabled = !sensor;
             _txtSearch.Enabled = !sensor;
         }
@@ -556,10 +556,9 @@ namespace Smart_Monitoring
                 switch (_cboReport.SelectedIndex)
                 {
                     case 1: doc = FeedingReport(f); break;
-                    case 2: doc = MonitoringReport(f); break;
-                    case 3: doc = MortalityReport(f); break;
-                    case 4: doc = HealthReport(f); break;
-                    case 5: doc = SensorReport(f); break;
+                    case 2: doc = MortalityReport(f); break;
+                    case 3: doc = HealthReport(f); break;
+                    case 4: doc = SensorReport(f); break;
                     default: doc = BatchReport(f); break;
                 }
 
@@ -692,40 +691,7 @@ namespace Smart_Monitoring
         }
 
         // ---------- 3. Daily monitoring ----------
-        private ReportDoc MonitoringReport(Filters f)
-        {
-            var w = Common(f, "x.record_date", "b.room_id", "b.batch_id", "b.status", "x.user_id", "x.behavior_notes", "b.breed", "r.room_name");
-            var dt = Query(
-                "SELECT x.record_date, IFNULL(r.room_name, '-') AS room, CONCAT('#', b.batch_id, ' ', b.breed) AS batch, x.temperature, x.humidity, x.avg_weight_g, x.behavior_notes, IFNULL(u.username, '-') AS by_user " +
-                "FROM daily_monitoring x JOIN " + BT + " b ON b.batch_id = x.batch_id LEFT JOIN rooms r ON r.room_id = b.room_id LEFT JOIN users u ON u.id = x.user_id" +
-                w.Sql + " ORDER BY x.record_date, r.room_name", w.Params);
-
-            var d = New("Daily monitoring");
-            d.Columns.AddRange(new[]
-            {
-                new ReportColumn("Date", 1f), new ReportColumn("Room", 1f), new ReportColumn("Batch", 1.2f),
-                new ReportColumn("Temperature (\u00B0C)", 1.1f, Align.Right), new ReportColumn("Humidity (%)", 1f, Align.Right), new ReportColumn("Avg weight (g)", 1.1f, Align.Right),
-                new ReportColumn("Behavior notes", 2.2f), new ReportColumn("Recorded by", 1.1f)
-            });
-            double st = 0, sh = 0, sw = 0; int nt = 0, nh = 0, nw = 0;
-            foreach (DataRow r in dt.Rows)
-            {
-                if (r["temperature"] != DBNull.Value) { st += Num(r["temperature"]); nt++; }
-                if (r["humidity"] != DBNull.Value) { sh += Num(r["humidity"]); nh++; }
-                if (r["avg_weight_g"] != DBNull.Value) { sw += Num(r["avg_weight_g"]); nw++; }
-                d.Rows.Add(new[] { Date(r["record_date"]), Txt(r["room"]), Txt(r["batch"]),
-                                   r["temperature"] == DBNull.Value ? "-" : N(Num(r["temperature"]), "0.#"), r["humidity"] == DBNull.Value ? "-" : N(Num(r["humidity"]), "0.#"),
-                                   r["avg_weight_g"] == DBNull.Value ? "-" : N(Num(r["avg_weight_g"]), "0.#"), Txt(r["behavior_notes"]), Txt(r["by_user"]) });
-            }
-            string at = nt > 0 ? N(st / nt, "0.#") : "-", ah = nh > 0 ? N(sh / nh, "0.#") : "-", aw = nw > 0 ? N(sw / nw, "0.#") : "-";
-            if (dt.Rows.Count > 0) d.Totals = new[] { "Average", "", "", at, ah, aw, "", "" };
-            d.Summary.Add(new KeyValuePair<string, string>("Records", dt.Rows.Count.ToString()));
-            d.Summary.Add(new KeyValuePair<string, string>("Average temperature", at == "-" ? "-" : at + " \u00B0C"));
-            d.Summary.Add(new KeyValuePair<string, string>("Average humidity", ah == "-" ? "-" : ah + " %"));
-            d.Summary.Add(new KeyValuePair<string, string>("Average weight", aw == "-" ? "-" : aw + " g"));
-            return d;
-        }
-
+        
         // ---------- 4. Mortality ----------
         private ReportDoc MortalityReport(Filters f)
         {
@@ -790,25 +756,38 @@ namespace Smart_Monitoring
         private ReportDoc SensorReport(Filters f)
         {
             var w = Common(f, "s.recorded_at", "s.room_id", "s.batch_id", "b.status", null);
+            w.Add("s.temperature > 0 AND s.humidity > 0");      // never count empty or zero readings
             var dt = Query(
                 "SELECT DATE_FORMAT(s.recorded_at, '%Y-%m-%d %H:00') AS hr, IFNULL(r.room_name, '-') AS room, " +
-                " AVG(s.temperature) AS t_avg, MIN(s.temperature) AS t_min, MAX(s.temperature) AS t_max, AVG(s.humidity) AS h_avg, COUNT(*) AS n " +
+                " AVG(s.temperature) AS t_avg, MIN(s.temperature) AS t_min, MAX(s.temperature) AS t_max, AVG(s.humidity) AS h_avg, " +
+                " AVG(s.sound_db) AS s_avg, AVG(s.activity) AS a_avg, " +
+                " IFNULL(SUM(s.status = 'Stressful'), 0) AS stressed, COUNT(*) AS n " +
                 "FROM sensor_readings s LEFT JOIN rooms r ON r.room_id = s.room_id LEFT JOIN " + BT + " b ON b.batch_id = s.batch_id" +
                 w.Sql + " GROUP BY hr, s.room_id, r.room_name ORDER BY hr, r.room_name", w.Params);
 
             var d = New("Arduino sensor readings (hourly average)");
             d.Columns.AddRange(new[]
             {
-                new ReportColumn("Hour", 1.4f), new ReportColumn("Room", 1.3f), new ReportColumn("Avg temperature (\u00B0C)", 1.4f, Align.Right),
-                new ReportColumn("Min (\u00B0C)", 1f, Align.Right), new ReportColumn("Max (\u00B0C)", 1f, Align.Right),
-                new ReportColumn("Avg humidity (%)", 1.3f, Align.Right), new ReportColumn("Readings", 1f, Align.Right)
+                new ReportColumn("Hour", 1.4f), new ReportColumn("Room", 1.2f),
+                new ReportColumn("Avg temp (\u00B0C)", 1.1f, Align.Right), new ReportColumn("Min (\u00B0C)", 0.8f, Align.Right), new ReportColumn("Max (\u00B0C)", 0.8f, Align.Right),
+                new ReportColumn("Avg humidity (%)", 1.2f, Align.Right), new ReportColumn("Avg sound (dB)", 1.1f, Align.Right),
+                new ReportColumn("Avg activity (%)", 1.2f, Align.Right), new ReportColumn("Stressful readings", 1.2f, Align.Right),
+                new ReportColumn("Readings", 0.9f, Align.Right)
             });
-            double st = 0, sh = 0, lo = double.MaxValue, hi = double.MinValue;
+            double st = 0, sh = 0, ss = 0, lo = double.MaxValue, hi = double.MinValue, stressed = 0, readings = 0;
+            int soundHours = 0;
             foreach (DataRow r in dt.Rows)
             {
                 st += Num(r["t_avg"]); sh += Num(r["h_avg"]);
                 lo = Math.Min(lo, Num(r["t_min"])); hi = Math.Max(hi, Num(r["t_max"]));
-                d.Rows.Add(new[] { Txt(r["hr"]), Txt(r["room"]), N(Num(r["t_avg"]), "0.0"), N(Num(r["t_min"]), "0.0"), N(Num(r["t_max"]), "0.0"), N(Num(r["h_avg"]), "0.0"), N(Num(r["n"]), "0") });
+                stressed += Num(r["stressed"]); readings += Num(r["n"]);
+
+                string snd = "-", act = "-";
+                if (r["s_avg"] != DBNull.Value) { snd = N(Num(r["s_avg"]), "0"); ss += Num(r["s_avg"]); soundHours++; }
+                if (r["a_avg"] != DBNull.Value) act = N(Num(r["a_avg"]), "0.0");
+
+                d.Rows.Add(new[] { Txt(r["hr"]), Txt(r["room"]), N(Num(r["t_avg"]), "0.0"), N(Num(r["t_min"]), "0.0"), N(Num(r["t_max"]), "0.0"),
+                                   N(Num(r["h_avg"]), "0.0"), snd, act, N(Num(r["stressed"]), "0"), N(Num(r["n"]), "0") });
             }
             int n = dt.Rows.Count;
             d.Summary.Add(new KeyValuePair<string, string>("Hours listed", n.ToString()));
@@ -816,6 +795,8 @@ namespace Smart_Monitoring
             d.Summary.Add(new KeyValuePair<string, string>("Lowest", n > 0 ? N(lo, "0.0") + " \u00B0C" : "-"));
             d.Summary.Add(new KeyValuePair<string, string>("Highest", n > 0 ? N(hi, "0.0") + " \u00B0C" : "-"));
             d.Summary.Add(new KeyValuePair<string, string>("Average humidity", n > 0 ? N(sh / n, "0.0") + " %" : "-"));
+            d.Summary.Add(new KeyValuePair<string, string>("Average sound", soundHours > 0 ? N(ss / soundHours, "0") + " dB" : "-"));
+            d.Summary.Add(new KeyValuePair<string, string>("Stressful readings", n > 0 ? N(stressed, "0") + " of " + N(readings, "0") : "-"));
             return d;
         }
 
