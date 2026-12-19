@@ -6,7 +6,7 @@
 // Open it from your main form with:   new FormRooms(Session.UserId).Show();
 //
 // Camera preview is OFF until you add the symbol USE_CAMERA (see the guide).
-
+using FontAwesome.Sharp;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -169,7 +169,8 @@ namespace Smart_Monitoring
             InitCamera();
             SetupUi();                      // connects the objects to the code
             EnablePageScrolling();
-            _sensorTimer.Tick += (s, e) => UpdateSensorLabel();
+            BuildAlertPanel();
+            _sensorTimer.Tick += (s, e) => { UpdateSensorLabel(); UpdateAlerts(); };
             _sensorTimer.Start();
             Disposed += (s, e) => { try { _sensorTimer.Stop(); } catch { } CloseArduino(); };
 
@@ -690,6 +691,7 @@ namespace Smart_Monitoring
                 LoadCameras();
                 OpenArduino(port, _baud);
                 if (monitoring) RefreshAll();
+                LoadAlerts();
             }
             catch (Exception ex) { Warn("Database error: " + ex.Message); }
         }
@@ -1032,6 +1034,9 @@ namespace Smart_Monitoring
             _temp = null; _hum = null;
             _lastLine = DateTime.MinValue;
             _lastSaved = DateTime.MinValue;   // so the first reading is saved right away
+            _openedAt = DateTime.Now;
+            _since.Clear();
+            _clearSince.Clear();
             _nextRetry = DateTime.MinValue;
             _saveError = "";
             _portName = portName ?? "";
@@ -1175,6 +1180,517 @@ namespace Smart_Monitoring
             SetCard(_cardSound, "Sound level (live)", _sound.HasValue ? _sound.Value.ToString("0") + " dB" : "-", Theme.Text);
             SetCard(_cardBehavior, "Behavior (live)", _behavior == NoCamera ? "-" : _behavior, Theme.Text);
             SetCard(_cardStatus, "Status (live)", _status.Length == 0 ? "-" : _status, StatusColor(_status));
+        }
+        // =====================================================================
+        //  Alerts: recorded in the database and shown on the right side of the screen
+        // =====================================================================
+        private const int AlertAfterSeconds = 60;    // a problem must last this long before it becomes an alert
+        private const int ClearAfterSeconds = 30;    // it must stay fine this long before the alert is cleared
+        private static readonly string[] AlertTypes = { "hot", "cold", "loud", "quiet", "huddling", "restless", "dht", "offline" };
+
+        private Panel _alertPanel;
+        private Label _alertCount, _alertHint;
+        private DataGridView _gridAlerts;
+        // Floating notification button
+        private Button _alertFab;
+        private Label _alertBadge;
+        private Point _dragStart;
+        private bool _draggingAlert;
+        private bool _alertMoved;
+        private DateTime _openedAt = DateTime.Now, _nextAlertTry = DateTime.MinValue;
+        private readonly Dictionary<string, DateTime> _since = new Dictionary<string, DateTime>();
+        private readonly Dictionary<string, DateTime> _clearSince = new Dictionary<string, DateTime>();
+        private readonly HashSet<string> _openAlerts = new HashSet<string>();
+
+        private static string AlertSeverity(string type)
+        {
+            return type == "loud" || type == "quiet" || type == "restless" ? "Warning" : "Urgent";
+        }
+
+        private static string AlertAdvice(string type)
+        {
+            switch (type)
+            {
+                case "hot": return "Check the fan and ventilation, and make sure the chicks have water.";
+                case "cold": return "Check the heater or lamp, and look for drafts.";
+                case "loud": return "Check for predators, people or noise near the house.";
+                case "quiet": return "Look at the chicks and check that they are active.";
+                case "huddling": return "Look at the chicks and check the temperature.";
+                case "restless": return "Check for a disturbance, heat, or a predator.";
+                case "dht": return "Check the DHT11 wires and the Arduino.";
+                default: return "Check the Arduino, its USB cable and the power.";
+            }
+        }
+
+        private string AlertMessage(string type)
+        {
+            switch (type)
+            {
+                case "hot": return "Too hot (" + _temp.Value.ToString("0.#", CultureInfo.InvariantCulture) + " \u00B0C)";
+                case "cold": return "Too cold (" + _temp.Value.ToString("0.#", CultureInfo.InvariantCulture) + " \u00B0C)";
+                case "loud": return "Too loud (" + _sound.Value.ToString("0") + " dB)";
+                case "quiet": return "Too quiet (" + _sound.Value.ToString("0") + " dB)";
+                case "huddling": return "Chicks very still (possible huddling)";
+                case "restless": return "Chicks restless";
+                case "dht": return "DHT11 gives no reading";
+                default: return "Arduino offline (no data)";
+            }
+        }
+
+
+        private void BuildAlertPanel()
+        {
+            // FLOATING NOTIFICATION WINDOW
+            _alertPanel = new Panel
+            {
+                Name = "floatingAlertPanel",
+                Size = new Size(370, 440),
+                BackColor = Theme.Card,
+                Padding = new Padding(12),
+                Visible = false,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            // Header
+            var header = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 38,
+                BackColor = Theme.Card
+            };
+
+            var title = new Label
+            {
+                Text = "Notifications",
+                Dock = DockStyle.Fill,
+                ForeColor = Theme.Text,
+                Font = new Font(Font.FontFamily, 13f, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            var btnClose = new Button
+            {
+                Text = "X",
+                Dock = DockStyle.Right,
+                Width = 35,
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Theme.Muted,
+                BackColor = Theme.Card,
+                Cursor = Cursors.Hand
+            };
+            btnClose.FlatAppearance.BorderSize = 0;
+            btnClose.Click += (s, e) => _alertPanel.Visible = false;
+
+            header.Controls.Add(title);
+            header.Controls.Add(btnClose);
+
+            // Alert count
+            _alertCount = new Label
+            {
+                Text = "No active alerts",
+                Dock = DockStyle.Top,
+                Height = 30,
+                ForeColor = Theme.Good,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            // Alert history
+            _gridAlerts = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                BackgroundColor = Theme.Card,
+                BorderStyle = BorderStyle.None
+            };
+
+            StyleGrid(_gridAlerts);
+            _gridAlerts.SelectionChanged += (s, e) => ShowAlertHint();
+
+            // Alert advice
+            _alertHint = new Label
+            {
+                Text = "Select an alert to see what to check.",
+                Dock = DockStyle.Bottom,
+                Height = 75,
+                ForeColor = Theme.Muted,
+                Padding = new Padding(5),
+                AutoEllipsis = true
+            };
+
+            // Acknowledge
+            var btnAck = new PillButton
+            {
+                Text = "Acknowledge selected",
+                Dock = DockStyle.Bottom,
+                Height = 40
+            };
+
+            btnAck.Click += (s, e) => AckSelectedAlert();
+
+            // Add controls in docking order
+            _alertPanel.Controls.Add(_gridAlerts);
+            _alertPanel.Controls.Add(_alertHint);
+            _alertPanel.Controls.Add(btnAck);
+            _alertPanel.Controls.Add(_alertCount);
+            _alertPanel.Controls.Add(header);
+
+            // FLOATING BELL BUTTON
+            _alertFab = new Button
+            {
+                Name = "floatingAlertButton",
+                Text = "\uD83D\uDD14",
+                Size = new Size(62, 62),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Accent,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI Emoji", 21f),
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
+            };
+
+            _alertFab.FlatAppearance.BorderSize = 0;
+
+            // Red notification badge
+            _alertBadge = new Label
+            {
+                Text = "",
+                Size = new Size(23, 23),
+                BackColor = Theme.Danger,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = false,
+                Cursor = Cursors.Hand
+            };
+
+            // Add floating controls directly to the FORM.
+            // They will stay above pageScroll and will not scroll with it.
+            this.Controls.Add(_alertPanel);
+            this.Controls.Add(_alertFab);
+            this.Controls.Add(_alertBadge);
+
+            // Initial position: bottom-right corner
+            PositionAlertButton();
+
+            // Clicking the bell opens/closes notifications
+            _alertFab.Click += (s, e) =>
+            {
+                if (_alertMoved)
+                {
+                    _alertMoved = false;
+                    return;
+                }
+
+                _alertPanel.Visible = !_alertPanel.Visible;
+
+                if (_alertPanel.Visible)
+                {
+                    PositionAlertPanel();
+                    LoadAlerts();
+                    _alertPanel.BringToFront();
+                    _alertFab.BringToFront();
+                    _alertBadge.BringToFront();
+                }
+            };
+
+            // Badge also opens notifications
+            _alertBadge.Click += (s, e) =>
+            {
+                _alertPanel.Visible = true;
+                PositionAlertPanel();
+                LoadAlerts();
+                _alertPanel.BringToFront();
+                _alertFab.BringToFront();
+                _alertBadge.BringToFront();
+            };
+
+            // DRAG THE FLOATING BUTTON
+            _alertFab.MouseDown += AlertDrag_MouseDown;
+            _alertFab.MouseMove += AlertDrag_MouseMove;
+            _alertFab.MouseUp += AlertDrag_MouseUp;
+
+            // Reposition when the window is resized
+            this.Resize += (s, e) =>
+            {
+                KeepAlertOnScreen();
+            };
+
+            _alertFab.BringToFront();
+            _alertBadge.BringToFront();
+        }
+
+        // Default position
+        private void PositionAlertButton()
+        {
+            if (_alertFab == null) return;
+
+            _alertFab.Location = new Point(
+                this.ClientSize.Width - _alertFab.Width - 25,
+                this.ClientSize.Height - _alertFab.Height - 35
+            );
+
+            UpdateAlertBadgePosition();
+        }
+
+        // Position badge above bell
+        private void UpdateAlertBadgePosition()
+        {
+            if (_alertFab == null || _alertBadge == null) return;
+
+            _alertBadge.Location = new Point(
+                _alertFab.Right - 17,
+                _alertFab.Top - 7
+            );
+        }
+
+        // Open notification window above the bell
+        private void PositionAlertPanel()
+        {
+            if (_alertPanel == null || _alertFab == null) return;
+
+            int x = _alertFab.Right - _alertPanel.Width;
+            int y = _alertFab.Top - _alertPanel.Height - 12;
+
+            x = Math.Max(5, Math.Min(x,
+                this.ClientSize.Width - _alertPanel.Width - 5));
+
+            y = Math.Max(5, y);
+
+            _alertPanel.Location = new Point(x, y);
+        }
+
+        // Dragging events
+        private void AlertDrag_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+
+            _draggingAlert = true;
+            _alertMoved = false;
+            _dragStart = e.Location;
+        }
+
+        private void AlertDrag_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_draggingAlert) return;
+
+            int dx = e.X - _dragStart.X;
+            int dy = e.Y - _dragStart.Y;
+
+            if (Math.Abs(dx) + Math.Abs(dy) > 3)
+                _alertMoved = true;
+
+            if (!_alertMoved) return;
+
+            int x = _alertFab.Left + dx;
+            int y = _alertFab.Top + dy;
+
+            x = Math.Max(0, Math.Min(x,
+                this.ClientSize.Width - _alertFab.Width));
+
+            y = Math.Max(0, Math.Min(y,
+                this.ClientSize.Height - _alertFab.Height));
+
+            _alertFab.Location = new Point(x, y);
+
+            UpdateAlertBadgePosition();
+
+            if (_alertPanel.Visible)
+                PositionAlertPanel();
+        }
+
+        private void AlertDrag_MouseUp(object sender, MouseEventArgs e)
+        {
+            _draggingAlert = false;
+        }
+
+        // Keep the floating button inside the form
+        private void KeepAlertOnScreen()
+        {
+            if (_alertFab == null) return;
+
+            int x = Math.Max(0, Math.Min(
+                _alertFab.Left,
+                this.ClientSize.Width - _alertFab.Width));
+
+            int y = Math.Max(0, Math.Min(
+                _alertFab.Top,
+                this.ClientSize.Height - _alertFab.Height));
+
+            _alertFab.Location = new Point(x, y);
+
+            UpdateAlertBadgePosition();
+
+            if (_alertPanel.Visible)
+                PositionAlertPanel();
+        }
+
+
+        private void LoadAlerts()
+        {
+            if (_gridAlerts == null) return;
+            try
+            {
+                if (_roomId == 0) { _gridAlerts.DataSource = null; _alertCount.Text = "No room"; return; }
+
+                _openAlerts.Clear();
+                if (_batchId > 0)
+                {
+                    var open = Query("SELECT alert_type FROM alerts WHERE batch_id=@b AND cleared_at IS NULL", "@b", _batchId);
+                    foreach (DataRow r in open.Rows) _openAlerts.Add(Convert.ToString(r["alert_type"]));
+                }
+
+                var dt = Query(
+                    "SELECT alert_id, started_at, IF(cleared_at IS NULL, IF(acknowledged_at IS NULL, 'Active', 'Seen'), 'Cleared') AS status, " +
+                    "message, cleared_at, suggestion FROM alerts WHERE room_id=@r ORDER BY alert_id DESC LIMIT 200", "@r", _roomId);
+                _gridAlerts.DataSource = dt;
+
+                foreach (DataGridViewColumn c in _gridAlerts.Columns)
+                {
+                    if (c.Name == "cleared_at" || c.Name == "suggestion") c.Visible = false;
+                    if (c.Name == "started_at") { c.DefaultCellStyle.Format = "yyyy-MM-dd HH:mm:ss"; c.FillWeight = 48; }
+                    if (c.Name == "status") c.FillWeight = 18;
+                    if (c.Name == "message") c.FillWeight = 34;
+                }
+
+                int active = 0;
+                foreach (DataGridViewRow row in _gridAlerts.Rows)
+                {
+                    string st = Convert.ToString(row.Cells["status"].Value);
+                    if (st != "Cleared") active++;
+                    row.DefaultCellStyle.ForeColor = st == "Active" ? Theme.Danger : (st == "Seen" ? Theme.Accent : Theme.Muted);
+                }
+                _alertCount.Text = active == 0 ? "No active alerts" : active + (active == 1 ? " active alert" : " active alerts");
+                // Update floating notification badge
+                if (_alertBadge != null)
+                {
+                    _alertBadge.Text = active > 99 ? "99+" : active.ToString();
+                    _alertBadge.Visible = active > 0;
+                    _alertBadge.BringToFront();
+                }
+                _alertCount.ForeColor = active == 0 ? Theme.Good : Theme.Danger;
+                ShowAlertHint();
+            }
+            catch (Exception ex)
+            {
+                _alertCount.Text = "Alerts unavailable: " + ex.Message;
+                _alertCount.ForeColor = Theme.Danger;
+            }
+        }
+
+        private void ShowAlertHint()
+        {
+            if (_alertHint == null || _gridAlerts == null) return;
+            var row = _gridAlerts.CurrentRow;
+            if (row == null || row.Cells["message"].Value == null) { _alertHint.Text = "Select an alert to see what to check."; return; }
+
+            string advice = Convert.ToString(row.Cells["suggestion"].Value);
+            string cleared = row.Cells["cleared_at"].Value == DBNull.Value ? "still active"
+                           : "cleared " + Convert.ToDateTime(row.Cells["cleared_at"].Value).ToString("yyyy-MM-dd HH:mm:ss");
+            _alertHint.Text = "What to check: " + advice + "\r\nStarted " +
+                              Convert.ToDateTime(row.Cells["started_at"].Value).ToString("yyyy-MM-dd HH:mm:ss") + ", " + cleared + ".";
+        }
+
+        private void AckSelectedAlert()
+        {
+            var row = _gridAlerts == null ? null : _gridAlerts.CurrentRow;
+            if (row == null || row.Cells["alert_id"].Value == null) return;
+            try
+            {
+                Exec("UPDATE alerts SET acknowledged_at=NOW(), acknowledged_by=@u WHERE alert_id=@id AND acknowledged_at IS NULL",
+                     "@u", _userId, "@id", Convert.ToInt32(row.Cells["alert_id"].Value));
+                LoadAlerts();
+            }
+            catch (Exception ex) { Warn("Database error: " + ex.Message); }
+        }
+
+        // looks at the live readings and opens / clears alerts (called every 2 seconds)
+        private void UpdateAlerts()
+        {
+            if (_batchId == 0 || _roomId == 0 || DateTime.Now < _nextAlertTry) return;
+            DateTime now = DateTime.Now;
+            bool fresh = _port != null && _lastLine != DateTime.MinValue && (now - _lastLine).TotalSeconds <= OfflineAfterSeconds;
+
+            var active = new HashSet<string>();
+            if (_port != null)
+            {
+                bool never = _lastLine == DateTime.MinValue;
+                double silent = never ? (now - _openedAt).TotalSeconds : (now - _lastLine).TotalSeconds;
+                if (silent > (never ? 30 : OfflineAfterSeconds)) active.Add("offline");
+            }
+            if (fresh)
+            {
+                if (!_temp.HasValue) active.Add("dht");
+                else if (_temp.Value > TempMax) active.Add("hot");
+                else if (_temp.Value < TempMin) active.Add("cold");
+
+                if (_sound.HasValue)
+                {
+                    if (_sound.Value > SoundMaxDb) active.Add("loud");
+                    else if (_sound.Value < SoundMinDb) active.Add("quiet");
+                }
+                if (_behavior.StartsWith("Very still")) active.Add("huddling");
+                else if (_behavior == "Restless") active.Add("restless");
+            }
+
+            bool opened = false, changed = false;
+            foreach (string type in AlertTypes)
+            {
+                if (active.Contains(type))
+                {
+                    _clearSince.Remove(type);
+                    if (!_since.ContainsKey(type)) _since[type] = now;
+                    if (!_openAlerts.Contains(type) && (now - _since[type]).TotalSeconds >= AlertAfterSeconds)
+                    {
+                        if (OpenAlert(type)) { opened = true; changed = true; }
+                    }
+                }
+                else
+                {
+                    _since.Remove(type);
+                    if (_openAlerts.Contains(type))
+                    {
+                        if (!_clearSince.ContainsKey(type)) _clearSince[type] = now;
+                        if ((now - _clearSince[type]).TotalSeconds >= ClearAfterSeconds && CloseAlert(type)) changed = true;
+                    }
+                }
+            }
+            if (changed) LoadAlerts();
+            if (opened) System.Media.SystemSounds.Exclamation.Play();
+        }
+
+        private bool OpenAlert(string type)
+        {
+            try
+            {
+                Exec("INSERT INTO alerts (room_id, batch_id, alert_type, severity, message, suggestion) VALUES (@r, @b, @t, @s, @m, @a)",
+                     "@r", _roomId, "@b", _batchId, "@t", type, "@s", AlertSeverity(type), "@m", AlertMessage(type), "@a", AlertAdvice(type));
+                _openAlerts.Add(type);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _nextAlertTry = DateTime.Now.AddSeconds(30);   // do not hammer the database
+                _alertCount.Text = "Alerts cannot be saved: " + ex.Message;
+                _alertCount.ForeColor = Theme.Danger;
+                return false;
+            }
+        }
+
+        private bool CloseAlert(string type)
+        {
+            try
+            {
+                Exec("UPDATE alerts SET cleared_at=NOW() WHERE batch_id=@b AND alert_type=@t AND cleared_at IS NULL", "@b", _batchId, "@t", type);
+                _openAlerts.Remove(type);
+                _clearSince.Remove(type);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _nextAlertTry = DateTime.Now.AddSeconds(30);
+                _alertCount.Text = "Alerts cannot be saved: " + ex.Message;
+                _alertCount.ForeColor = Theme.Danger;
+                return false;
+            }
         }
         private void ResetReadings()
         {
